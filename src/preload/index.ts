@@ -1,0 +1,21 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import type { AppState, TrackerApi } from '../shared/types'
+
+async function call(name: keyof TrackerApi, ...args: unknown[]): Promise<AppState> {
+  try {
+    return await ipcRenderer.invoke(`tracker:${name}`, ...args)
+  } catch (error) {
+    // Electron wraps the message as: Error invoking remote method 'x': Error: message
+    throw new Error((error as Error).message.replace(/^Error invoking remote method '[^']*': (\w*Error: )?/, ''))
+  }
+}
+
+const tracker: TrackerApi = {
+  getState: () => call('getState'),
+  setBlock: (date, status, opts) => call('setBlock', date, status, opts),
+  addProblem: (p) => call('addProblem', p),
+  deleteProblem: (id) => call('deleteProblem', id),
+  setTick: (id, done) => call('setTick', id, done),
+}
+
+contextBridge.exposeInMainWorld('tracker', tracker)
