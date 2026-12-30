@@ -8,3 +8,6 @@ dist/
 # Google OAuth client file: never commit
 credentials*.json
 client_secret*.json
+# Claude Code: share .claude/, except personal settings and worktrees
+.claude/settings.local.json
+.claude/worktrees/
