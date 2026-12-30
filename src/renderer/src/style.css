@@ -1,4 +1,4 @@
-@import '@fontsource/michroma/latin-400.css';
+@import '@fontsource/sora/latin-600.css';
 
 :root {
   color-scheme: light;
@@ -15,7 +15,7 @@
   --pink: #b82468;
   --card: #fffefa;
   --dot: #d6d3c3;
-  --display: 'Michroma', -apple-system, system-ui, sans-serif;
+  --display: 'Sora', -apple-system, system-ui, sans-serif;
   font: 15px/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -24,9 +24,9 @@
 body { margin: 0; background: radial-gradient(var(--dot) 1px, transparent 1px) 0 0 / 18px 18px; }
 h1, h2, h3, p, ul, dl, dd, fieldset { margin: 0; padding: 0; border: 0; }
 ul { list-style: none; }
-/* Michroma has one weight, so never bold it: the browser would smear it. */
-h1, h2, h3, .stats b, .root { font-family: var(--display); font-weight: 400; }
-h1 { font-size: 26px; line-height: 1.35; letter-spacing: -0.01em; text-wrap: balance; }
+/* Only weight 600 of Sora is bundled. */
+h1, h2, h3, .stats b, .root { font-family: var(--display); font-weight: 600; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.02em; text-wrap: balance; }
 h2 { font-size: 15px; line-height: 1.4; margin: 32px 0 12px; }
 h3 { font-size: 15px; line-height: 1.4; }
 .muted { color: var(--muted); }
