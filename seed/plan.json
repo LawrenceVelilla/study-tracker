@@ -1,0 +1,609 @@
+{
+  "timeZone": "America/Edmonton",
+  "start": "2027-01-04",
+  "end": "2027-08-29",
+  "leetcodeStartingTotal": 0,
+  "schedule": [
+    {
+      "day": 1,
+      "type": "leetcode",
+      "title": "LeetCode: 2–3 problems",
+      "coreStart": "19:00",
+      "coreEnd": "21:30",
+      "breakMinutes": 0,
+      "optionalStart": "21:30",
+      "optionalEnd": "23:00",
+      "extraLimitMinutes": 90,
+      "seriesId": "cq1k0dbjgkn097ru83gsa7k0bs"
+    },
+    {
+      "day": 2,
+      "type": "java_sql",
+      "title": "Java, object design or SQL + 1 problem",
+      "coreStart": "19:00",
+      "coreEnd": "21:30",
+      "breakMinutes": 0,
+      "optionalStart": "21:30",
+      "optionalEnd": "23:00",
+      "extraLimitMinutes": 90,
+      "seriesId": "j2m3lp6sr66relop4husamnjl4"
+    },
+    {
+      "day": 3,
+      "type": "leetcode",
+      "title": "LeetCode: 2–3 problems",
+      "coreStart": "19:00",
+      "coreEnd": "21:30",
+      "breakMinutes": 0,
+      "optionalStart": "21:30",
+      "optionalEnd": "23:00",
+      "extraLimitMinutes": 90,
+      "seriesId": "19rntm6l567ghj418mpuqbmldo"
+    },
+    {
+      "day": 4,
+      "type": "redo_ai",
+      "title": "Redo misses + AI engineering",
+      "coreStart": "17:30",
+      "coreEnd": "20:00",
+      "breakMinutes": 0,
+      "optionalStart": "20:00",
+      "optionalEnd": "22:00",
+      "extraLimitMinutes": 120,
+      "seriesId": "l490pcob30haleb7oca8bvhr40"
+    },
+    {
+      "day": 6,
+      "type": "project",
+      "title": "Projects (system design from March)",
+      "coreStart": "10:30",
+      "coreEnd": "15:30",
+      "breakMinutes": 60,
+      "optionalStart": "15:30",
+      "optionalEnd": "17:00",
+      "extraLimitMinutes": 90,
+      "seriesId": "j69gh1dumt6c3rllpqrbi1ilsc"
+    },
+    {
+      "day": 7,
+      "type": "review",
+      "title": "Timed test, review, plan the week",
+      "coreStart": "10:30",
+      "coreEnd": "13:00",
+      "breakMinutes": 0,
+      "optionalStart": "13:00",
+      "optionalEnd": "16:00",
+      "extraLimitMinutes": 150,
+      "seriesId": "i66m66egh91ot11aavmidbqppk"
+    }
+  ],
+  "periods": [
+    {
+      "start": "2027-01-04",
+      "end": "2027-01-31",
+      "label": "Arrays and search",
+      "algorithms": [
+        "Arrays",
+        "Hashing",
+        "Two pointers",
+        "Sliding window"
+      ],
+      "tuesday": [
+        "SQL joins and grouping",
+        "Java collections"
+      ],
+      "thursday": [
+        "Embeddings, chunking",
+        "Keyword plus vector search, reranking",
+        "Evaluation"
+      ],
+      "saturday": [
+        "UCourseHub: design, build, release"
+      ]
+    },
+    {
+      "start": "2027-02-01",
+      "end": "2027-02-28",
+      "label": "Stacks and agents",
+      "algorithms": [
+        "Stacks",
+        "Binary search",
+        "Linked lists"
+      ],
+      "tuesday": [
+        "Records, streams, equals and hashCode",
+        "JUnit 5"
+      ],
+      "thursday": [
+        "Tool calling, structured outputs",
+        "Agent loops, prompt injection",
+        "Human approval"
+      ],
+      "saturday": [
+        "Incident pipeline: alarm, GitHub issue, agent pull request"
+      ]
+    },
+    {
+      "start": "2027-03-01",
+      "end": "2027-03-28",
+      "label": "Trees and testing",
+      "algorithms": [
+        "Trees",
+        "Heaps"
+      ],
+      "tuesday": [
+        "Mockito and Spring Boot tests",
+        "SQL window functions"
+      ],
+      "thursday": [
+        "Cost, response time",
+        "Caching, streaming",
+        "Choosing a model"
+      ],
+      "saturday": [
+        "System design",
+        "Grow the evaluation set to 50 questions"
+      ]
+    },
+    {
+      "start": "2027-03-29",
+      "end": "2027-05-02",
+      "label": "Graphs and design",
+      "algorithms": [
+        "Graphs"
+      ],
+      "tuesday": [
+        "Design a bank",
+        "Then design a library"
+      ],
+      "thursday": [
+        "Tracing model calls",
+        "Handling failures",
+        "MCP"
+      ],
+      "saturday": [
+        "System design",
+        "Fix one thing users complain about"
+      ]
+    },
+    {
+      "start": "2027-05-03",
+      "end": "2027-05-30",
+      "label": "Backtracking and load",
+      "algorithms": [
+        "Backtracking",
+        "Intervals",
+        "Greedy"
+      ],
+      "tuesday": [
+        "Design movie booking",
+        "Then design a parking lot"
+      ],
+      "thursday": [
+        "How transformers work"
+      ],
+      "saturday": [
+        "System design",
+        "Load-test UCourseHub and fix its slowest part"
+      ]
+    },
+    {
+      "start": "2027-05-31",
+      "end": "2027-06-27",
+      "label": "1-D dynamic programming",
+      "algorithms": [
+        "One-dimensional dynamic programming"
+      ],
+      "tuesday": [
+        "Java concurrency"
+      ],
+      "thursday": [
+        "Prompting, RAG or fine-tuning"
+      ],
+      "saturday": [
+        "System design",
+        "Count usable agent pull requests"
+      ]
+    },
+    {
+      "start": "2027-06-28",
+      "end": "2027-08-01",
+      "label": "2-D dynamic programming",
+      "algorithms": [
+        "Two-dimensional dynamic programming",
+        "Mixed review"
+      ],
+      "tuesday": [
+        "Object design with a friend",
+        "SQL review"
+      ],
+      "thursday": [
+        "Mock interview questions"
+      ],
+      "saturday": [
+        "Resume by July 10",
+        "System design with a friend",
+        "Record a demo"
+      ]
+    },
+    {
+      "start": "2027-08-02",
+      "end": "2027-08-29",
+      "label": "Interview practice",
+      "algorithms": [
+        "Mixed and timed only"
+      ],
+      "tuesday": [
+        "Ruby basics",
+        "Then C++ basics"
+      ],
+      "thursday": [
+        "Mock interview questions"
+      ],
+      "saturday": [
+        "Resume, stories, referrals, mock interviews"
+      ]
+    }
+  ],
+  "dayTasks": {
+    "2027-01-09": "Write UCourseHub's one-page design, then deploy a basic API and database to AWS",
+    "2027-01-16": "Load the course data, get search working, set up automatic deploys",
+    "2027-01-23": "Add Bedrock answers and score them on 25 questions I wrote",
+    "2027-01-30": "Release to current users, with monitoring and one alarm"
+  },
+  "leetcodeTargets": [
+    {
+      "date": "2027-01-31",
+      "total": 25
+    },
+    {
+      "date": "2027-02-28",
+      "total": 50
+    },
+    {
+      "date": "2027-03-28",
+      "total": 75
+    },
+    {
+      "date": "2027-05-02",
+      "total": 100
+    },
+    {
+      "date": "2027-05-30",
+      "total": 125
+    },
+    {
+      "date": "2027-06-27",
+      "total": 150
+    },
+    {
+      "date": "2027-08-01",
+      "total": 175
+    },
+    {
+      "date": "2027-08-29",
+      "total": 200
+    }
+  ],
+  "checkpoints": [
+    {
+      "date": "2027-02-28",
+      "items": [
+        "UCourseHub live with real users",
+        "First automatic pull request",
+        "50 problems"
+      ]
+    },
+    {
+      "date": "2027-05-02",
+      "items": [
+        "Two of four problems solved in 70 minutes",
+        "Both projects live with measured results",
+        "100 problems"
+      ]
+    },
+    {
+      "date": "2027-08-01",
+      "items": [
+        "Three of four problems solved in 70 minutes",
+        "Demo recorded",
+        "Five interview stories",
+        "175 problems"
+      ]
+    },
+    {
+      "date": "2027-08-29",
+      "items": [
+        "200 problems",
+        "Eight interview stories",
+        "Four mock interviews",
+        "Resume reviewed by two people",
+        "Referrals requested"
+      ]
+    }
+  ],
+  "companyTimelineForAll": [
+    {
+      "what": "Set job alerts",
+      "start": "2027-07-01"
+    },
+    {
+      "what": "Resume finished",
+      "start": "2027-07-10"
+    },
+    {
+      "what": "Recheck the screening format",
+      "start": "2027-08-01",
+      "end": "2027-08-29"
+    },
+    {
+      "what": "Referrals requested",
+      "start": "2027-08-29"
+    }
+  ],
+  "companies": [
+    {
+      "name": "Amazon",
+      "tier": "main",
+      "role": "Software Development Engineer Intern",
+      "looksFor": "One main language, data structures or object-oriented design, and AI coding tools. AWS and databases preferred.",
+      "screening": "One algorithm problem, one task in an unfamiliar repo with a limited AI helper, and workplace scenarios. Interviews split between coding and Leadership Principles.",
+      "check": "Graduation window, plus a school term left after the internship.",
+      "haveReady": "Resume; stories mapped to the Leadership Principles.",
+      "timeline": [
+        {
+          "what": "Timed repo drill every second Sunday from March",
+          "start": "2027-03-01",
+          "end": "2027-08-29"
+        },
+        {
+          "what": "Eight interview stories, mapped to Leadership Principles",
+          "start": "2027-06-01",
+          "end": "2027-08-29"
+        },
+        {
+          "what": "Applications open",
+          "start": "2027-09-18",
+          "end": "2027-12-16",
+          "estimate": true
+        }
+      ]
+    },
+    {
+      "name": "Shopify",
+      "tier": "main",
+      "role": "Engineering Intern",
+      "looksFor": "Problem solving and ownership. Ruby on Rails codebase, no Rails experience needed.",
+      "screening": "One hard coding task, short Ruby and C++ checks, a logic test, 45 minutes of pair programming on a small object-oriented system, then a Life Story chat.",
+      "check": "In person in Toronto, Ottawa or Montréal.",
+      "haveReady": "Answers to \"Why Shopify?\"; Ruby and C++ basics.",
+      "timeline": [
+        {
+          "what": "Live object design practice: bank, library, movie booking, parking lot",
+          "start": "2027-03-29",
+          "end": "2027-05-30"
+        },
+        {
+          "what": "Ruby basics, then C++ basics",
+          "start": "2027-08-02",
+          "end": "2027-08-29"
+        },
+        {
+          "what": "Applications open: only two weeks",
+          "start": "2027-11-16",
+          "end": "2027-11-30",
+          "estimate": true
+        }
+      ]
+    },
+    {
+      "name": "RBC",
+      "tier": "main",
+      "role": "Software Developer, AI Engineer, or Amplify",
+      "looksFor": "Java and Spring Boot, or Python, SQL and LLM work. MCP and AI evaluation are extras for AI Engineer.",
+      "screening": "Often a timed coding test, easy to medium. Interviews then lean on past work.",
+      "check": "Amplify's graduation window. For co-op roles, skip postings that need an accredited co-op term.",
+      "haveReady": "Resume and transcript in one PDF; a hackathon story and short project pitch for Amplify.",
+      "timeline": [
+        {
+          "what": "RAG and evaluation topics, used in UCourseHub",
+          "start": "2027-01-04",
+          "end": "2027-01-31"
+        },
+        {
+          "what": "Mockito and Spring Boot tests",
+          "start": "2027-03-01",
+          "end": "2027-03-28"
+        },
+        {
+          "what": "Amplify deadline",
+          "start": "2027-11-15",
+          "estimate": true
+        },
+        {
+          "what": "Co-op role applications",
+          "start": "2027-12-11",
+          "end": "2028-01-17",
+          "estimate": true
+        }
+      ]
+    },
+    {
+      "name": "Capital One",
+      "tier": "main",
+      "role": "Software Engineer Intern",
+      "looksFor": "Java 17+, Spring Boot, REST and GraphQL, JUnit and Mockito, basic AWS. Full-stack team: Node.js, React, Lambda, S3, Postgres.",
+      "screening": "Four coding questions in 70 minutes, then technical, business case and behavioural interviews. Some interns get a round using Claude Code.",
+      "check": "The graduation rule varies by team. Toronto, three office days a week.",
+      "haveReady": "Resume and unofficial transcript in one PDF.",
+      "timeline": [
+        {
+          "what": "Two of four problems solved in 70 minutes",
+          "start": "2027-05-02"
+        },
+        {
+          "what": "Three of four problems solved in 70 minutes",
+          "start": "2027-08-01"
+        },
+        {
+          "what": "Three practice business cases aloud",
+          "start": "2027-11-01",
+          "end": "2027-11-30"
+        },
+        {
+          "what": "Applications open",
+          "start": "2027-12-14",
+          "estimate": true
+        }
+      ]
+    },
+    {
+      "name": "Google",
+      "tier": "next",
+      "role": "Software Engineering Intern, Waterloo or Toronto",
+      "looksFor": "Two programming languages plus data structures and algorithms.",
+      "screening": "",
+      "check": "Needs a transcript.",
+      "haveReady": "Resume, earlier than for the others.",
+      "timeline": [
+        {
+          "what": "Posting may appear",
+          "start": "2027-07-01",
+          "end": "2027-07-31",
+          "estimate": true
+        }
+      ]
+    },
+    {
+      "name": "BMO",
+      "tier": "next",
+      "role": "AI Engineer (best fit) or Data Analyst Intern",
+      "looksFor": "AI Engineer: Python, LLM work, SQL, pandas, GitHub. Data Analyst: dashboards, data cleaning, explaining findings.",
+      "screening": "Behavioural questions plus a mostly SQL technical round.",
+      "check": "Must be enrolled and returning to studies.",
+      "haveReady": "Cover letter, resume, unofficial transcript; a Power BI dashboard from UCourseHub data.",
+      "timeline": [
+        {
+          "what": "AI Engineer closes",
+          "start": "2027-10-01",
+          "end": "2027-10-31",
+          "estimate": true
+        },
+        {
+          "what": "Data Analyst closes",
+          "start": "2027-12-27",
+          "estimate": true
+        }
+      ]
+    },
+    {
+      "name": "CIBC",
+      "tier": "next",
+      "role": "Software intern, Toronto",
+      "looksFor": "Java, Spring Boot, Python and SQL.",
+      "screening": "",
+      "check": "Must return to full-time studies. No registered co-op program needed.",
+      "haveReady": "",
+      "timeline": [
+        {
+          "what": "Applications open"
+        }
+      ]
+    },
+    {
+      "name": "Lyft",
+      "tier": "next",
+      "role": "Backend, full-stack or machine learning intern, Toronto",
+      "looksFor": "Backend, full-stack and machine learning roles.",
+      "screening": "",
+      "check": "Graduation window.",
+      "haveReady": "",
+      "timeline": [
+        {
+          "what": "Applications open"
+        }
+      ]
+    },
+    {
+      "name": "Wealthsimple",
+      "tier": "next",
+      "role": "Software intern, Toronto",
+      "looksFor": "TypeScript, Rails and Python, with Java and Kotlin on one team.",
+      "screening": "One-hour coding interview, then a project discussion.",
+      "check": "Rule of two paid work terms.",
+      "haveReady": "",
+      "timeline": [
+        {
+          "what": "Applications open"
+        }
+      ]
+    },
+    {
+      "name": "Autodesk",
+      "tier": "later",
+      "role": "Software Development Intern, Canada",
+      "looksFor": "Any major language. Cloud, APIs and event-driven systems are extras.",
+      "screening": "",
+      "check": "",
+      "haveReady": "",
+      "timeline": [
+        {
+          "what": "Posting may appear",
+          "start": "2027-10-01",
+          "end": "2027-10-31",
+          "estimate": true
+        }
+      ]
+    },
+    {
+      "name": "Capital Power",
+      "tier": "later",
+      "role": "Data science or analytics intern, Edmonton or Calgary",
+      "looksFor": "Data science and data analytics.",
+      "screening": "",
+      "check": "",
+      "haveReady": "",
+      "timeline": [
+        {
+          "what": "Posting may appear",
+          "start": "2027-11-12",
+          "estimate": true
+        }
+      ]
+    },
+    {
+      "name": "Databricks",
+      "tier": "later",
+      "role": "Software intern, Vancouver",
+      "looksFor": "Strong backend and data skills. A long shot.",
+      "screening": "",
+      "check": "",
+      "haveReady": "",
+      "timeline": [
+        {
+          "what": "Posting may appear",
+          "start": "2027-10-01",
+          "end": "2027-10-31",
+          "estimate": true
+        }
+      ]
+    },
+    {
+      "name": "Stripe",
+      "tier": "later",
+      "role": "Software intern, Toronto",
+      "looksFor": "Strong backend and data skills. A long shot.",
+      "screening": "",
+      "check": "",
+      "haveReady": "",
+      "timeline": [
+        {
+          "what": "Posting may appear; closed by mid-November last time",
+          "start": "2027-10-01",
+          "end": "2027-11-15",
+          "estimate": true
+        }
+      ]
+    }
+  ]
+}

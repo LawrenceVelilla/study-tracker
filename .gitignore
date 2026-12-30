@@ -1,0 +1,10 @@
+node_modules/
+out/
+dist/
+*.db
+*.db-*
+.DS_Store
+.env*
+# Google OAuth client file: never commit
+credentials*.json
+client_secret*.json
