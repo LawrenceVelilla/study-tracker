@@ -19,8 +19,8 @@ export function Progress(props: ScreenProps) {
       {error && <p className="error" role="alert">{error}</p>}
       <div className="checkpoints">
         {plan.checkpoints.map((c) => (
-          <fieldset key={c.date}>
-            <legend>{fmtDay(c.date)}</legend>
+          <section key={c.date} className="card" aria-label={`Checkpoint ${fmtDay(c.date)}`}>
+            <h3>{fmtDay(c.date)}</h3>
             {c.items.map((item, i) => {
               const id = `${c.date}:${i}`
               return (
@@ -31,12 +31,13 @@ export function Progress(props: ScreenProps) {
                 </label>
               )
             })}
-          </fieldset>
+          </section>
         ))}
       </div>
 
+      <section className="card targets">
       <h2>LeetCode targets</h2>
-      <table className="rows small">
+      <table className="rows">
         <thead><tr><th>By</th><th>Target</th><th>Solved so far: {total}</th></tr></thead>
         <tbody>
           {plan.leetcodeTargets.map((t) => (
@@ -48,6 +49,7 @@ export function Progress(props: ScreenProps) {
           ))}
         </tbody>
       </table>
+      </section>
     </>
   )
 }
@@ -83,7 +85,7 @@ function Grid({ state, today }: ScreenProps) {
   const core = active && weekCore(plan, blocks, weeks[active.w][0].date)
 
   return (
-    <section>
+    <section className="card grid-card" aria-label="Days">
       <div className="grid-head">
         <div className="segmented" role="group" aria-label="Show">
           <button data-testid="toggle-activity" aria-pressed={mode === 'activity'} onClick={() => setMode('activity')}>Activity</button>

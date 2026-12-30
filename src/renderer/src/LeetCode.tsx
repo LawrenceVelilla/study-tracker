@@ -42,6 +42,7 @@ export function LeetCode({ state, today, onState }: ScreenProps) {
         {target ? `${total} of ${target.total} solved, target date ${fmtShort(target.date)}` : `${total} solved`}
       </p>
 
+      <section className="card" aria-label="Add a problem">
       <form className="add-form" onSubmit={add}>
         <label>
           Name or number
@@ -69,7 +70,9 @@ export function LeetCode({ state, today, onState }: ScreenProps) {
       </form>
       {error && <p className="error" role="alert">{error}</p>}
       <p className="muted status" role="status">{added}</p>
+      </section>
 
+      <section className="card">
       <h2>Recent problems</h2>
       {recent.length === 0 ? (
         <p className="muted">Problems you add show up here.</p>
@@ -89,6 +92,7 @@ export function LeetCode({ state, today, onState }: ScreenProps) {
           </tbody>
         </table>
       )}
+      </section>
     </>
   )
 }

@@ -8,7 +8,7 @@ export function PlanTree({ plan, today }: { plan: Plan; today: ISODate }) {
   const [flipped, setFlipped] = useState<ISODate[]>([])
 
   return (
-    <section>
+    <section className="card">
       <h2>The plan</h2>
       <div className="tree" data-testid="plan-tree">
         <div className="node root">
