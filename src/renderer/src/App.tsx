@@ -1,0 +1,73 @@
+import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { localDate } from '../../shared/schedule'
+import type { AppState } from '../../shared/types'
+import { Companies } from './Companies'
+import { LeetCode } from './LeetCode'
+import { errorText, isShortcut } from './lib'
+import { Progress } from './Progress'
+import { Today } from './Today'
+
+const TABS = [
+  { id: 'today', label: 'Today', Screen: Today },
+  { id: 'leetcode', label: 'LeetCode', Screen: LeetCode },
+  { id: 'progress', label: 'Progress', Screen: Progress },
+  { id: 'companies', label: 'Companies', Screen: Companies }
+]
+
+export function App() {
+  const [state, setState] = useState<AppState | null>(null)
+  const [error, setError] = useState('')
+  const [index, setIndex] = useState(0)
+  const [clock, setClock] = useState(Date.now)
+
+  useEffect(() => {
+    window.tracker.getState().then(setState, (e) => setError(errorText(e)))
+    const timer = setInterval(() => setClock(Date.now()), 15_000)
+    return () => clearInterval(timer)
+  }, [])
+
+  // Braces matter: scrollTo returns a promise in current Chromium, which React would take for a cleanup.
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [index])
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key.toLowerCase() !== 'a' || !isShortcut(e)) return
+      e.preventDefault()
+      flushSync(() => setIndex(1))
+      document.getElementById('problem-name')?.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const { id, Screen } = TABS[index]
+  const now = new Date(clock + (state?.clockOffsetMs ?? 0))
+
+  return (
+    <>
+      <div className="titlebar" />
+      <main key={id}>
+        {error && <p role="alert">Your saved data could not be opened. {error}</p>}
+        {state && <Screen state={state} now={now} today={localDate(now, state.plan.timeZone)} onState={setState} />}
+      </main>
+      <nav aria-label="Screens">
+        <span className="nav-highlight" style={{ transform: `translateX(${index * 100}%)` }} />
+        {TABS.map((tab, i) => (
+          <button
+            key={tab.id}
+            data-testid={`nav-${tab.id}`}
+            aria-current={i === index ? 'page' : undefined}
+            aria-keyshortcuts={tab.id === 'leetcode' ? 'a' : undefined}
+            title={tab.id === 'leetcode' ? 'Press A to add a problem' : undefined}
+            onClick={() => setIndex(i)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+    </>
+  )
+}
