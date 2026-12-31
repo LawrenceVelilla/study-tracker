@@ -1,6 +1,7 @@
 // Run after `npm run build`: node tests/e2e.mjs
 import assert from 'node:assert/strict'
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -34,14 +35,42 @@ async function until(read, want, what) {
   assert.equal(got, want, what)
 }
 
-async function withApp(label, data, now, fn) {
-  const env = { ...process.env, STUDY_TRACKER_DATA: data, STUDY_TRACKER_NOW: now }
+/** Stands in for Gemini: checks the key, records each question, waits, then streams the reply in uneven pieces. */
+const REPLY = 'Sliding window first. Then log two problems before 9:30.'
+const KEY = 'test-key-that-is-long-enough'
+async function fakeGemini() {
+  const requests = []
+  const server = createServer(async (req, res) => {
+    let body = ''
+    for await (const chunk of req) body += chunk
+    if (req.headers['x-goog-api-key'] !== KEY) {
+      res.writeHead(400, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({ error: { code: 400, message: 'API key not valid.', details: [{ reason: 'API_KEY_INVALID' }] } }))
+    }
+    if (req.method === 'GET') return res.end('{}')
+    requests.push(JSON.parse(body))
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    const send = (candidate) => res.write(`data: ${JSON.stringify({ candidates: [candidate] })}\r\n\r\n`)
+    await wait(700)
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    if (body.includes('Cut this off')) { send({ content: { role: 'model', parts: [{ text: 'Half an ' }] } }); return res.end() }
+    send({ content: { role: 'model', parts: [{ text: 'private thinking', thought: true }] } })
+    for (const text of REPLY.match(/.{1,9}/g)) { send({ content: { role: 'model', parts: [{ text }] } }); await wait(60) }
+    send({ content: { role: 'model', parts: [{ text: '' }] }, finishReason: 'STOP' })
+    res.end()
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  return { requests, env: { STUDY_TRACKER_GEMINI_URL: `http://127.0.0.1:${server.address().port}` }, close: () => server.close() }
+}
+
+async function withApp(label, data, now, fn, extraEnv = {}) {
+  const env = { ...process.env, STUDY_TRACKER_DATA: data, STUDY_TRACKER_NOW: now, ...extraEnv }
   delete env.ELECTRON_RUN_AS_NODE
   let app
   const errors = []
   await check(`${label}: launches`, async () => {
     // Chromium's own files go to a second temp folder, never the real userData.
-    app = await _electron.launch({ executablePath, args: [root, `--user-data-dir=${tempDir()}`], env, timeout: 30000 })
+    app = await _electron.launch({ executablePath, args: [root, `--user-data-dir=${tempDir()}`, '--use-mock-keychain'], env, timeout: 30000 })
   })
   if (!app) return
   try {
@@ -49,12 +78,13 @@ async function withApp(label, data, now, fn) {
     page.setDefaultTimeout(5000)
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
     page.on('pageerror', (e) => errors.push(e.message))
+    await page.waitForLoadState() // reloading during the first load aborts it
     await page.reload() // so errors from the first render are caught too
     const id = (t) => page.getByTestId(t)
     const state = () => page.evaluate(() => window.tracker.getState())
     const status = async (d) => (await state()).blocks.find((b) => b.date === d)?.status ?? 'planned'
     const cell = (d, attr) => id(`cell-${d}`).getAttribute(`data-${attr}`)
-    await id('nav-today').waitFor()
+    await id('nav-home').waitFor()
     await fn({ page, id, state, status, cell })
   } catch (e) {
     await check(`${label}: ran to the end`, () => { throw e })
@@ -76,7 +106,7 @@ try {
       assert.equal(await page.evaluate(() => typeof window.require), 'undefined')
       assert.equal(await page.evaluate(() => typeof window.process), 'undefined')
       assert.deepEqual(await page.evaluate(() => Object.keys(window.tracker).sort()),
-        ['addProblem', 'deleteProblem', 'getState', 'setBlock', 'setTick'])
+        ['addProblem', 'ask', 'connectHelper', 'deleteProblem', 'getState', 'setBlock', 'setTick'])
     })
     await check('shows the current block and its topics', async () => {
       await id('now-title').waitFor()
@@ -96,7 +126,7 @@ try {
     await check('Done marks it done, and the activity cell is level 3', async () => {
       await id('btn-done').click()
       await until(() => status(WED), 'done')
-      await id('nav-progress').click()
+      await id('nav-home').click()
       await id('toggle-activity').click()
       await until(() => cell(WED, 'level'), '3')
     })
@@ -106,7 +136,7 @@ try {
       assert.equal(await cell('2027-01-21', 'mark'), 'future')
     })
     await check('adding problems changes the LeetCode grid', async () => {
-      await id('nav-progress').click()
+      await id('nav-home').click()
       await id('toggle-leetcode').click()
       await until(() => cell(WED, 'level'), '0')
       for (const [n, name] of ['Two Sum', 'Valid Anagram'].entries()) {
@@ -115,14 +145,14 @@ try {
         await fillTopic(id('problem-topic'))
         await id('problem-add').click()
         await until(async () => (await state()).problems.length, n + 1)
-        await id('nav-progress').click()
+        await id('nav-home').click()
         await id('toggle-leetcode').click()
         await until(() => cell(WED, 'level'), String(n + 1))
       }
       assert.ok((await state()).problems.every((p) => p.date === WED), 'problems are dated by the fake clock')
     })
     await check('the plan tree lists all 8 periods', async () => {
-      await id('nav-today').click()
+      await id('nav-home').click()
       const text = await id('plan-tree').innerText()
       for (const p of plan.periods) assert.ok(text.includes(p.label), `"${p.label}" is not in the plan tree`)
     })
@@ -145,7 +175,7 @@ try {
       const s = await state()
       assert.deepEqual(s.blocks.map((b) => [b.date, b.status, b.minutesDone]), [[WED, 'done', 150]])
       assert.deepEqual(s.problems.map((p) => p.name).sort(), ['Two Sum', 'Valid Anagram'])
-      await id('nav-progress').click()
+      await id('nav-home').click()
       await id('toggle-activity').click()
       await until(() => cell(WED, 'level'), '3')
       assert.ok(readdirSync(main).length, 'nothing was written to STUDY_TRACKER_DATA')
@@ -159,7 +189,7 @@ try {
       await page.keyboard.press('Enter')
       await until(() => status('2027-01-21'), 'off')
       assert.equal((await state()).blocks[0].reason, 'sad day')
-      await id('nav-progress').click()
+      await id('nav-home').click()
       await id('toggle-activity').click()
       await until(() => cell('2027-01-21', 'mark'), 'off')
       assert.equal(await cell('2027-01-21', 'level'), '0')
@@ -173,7 +203,7 @@ try {
       await page.keyboard.press('Enter')
       await until(() => status(WED), 'partial')
       assert.equal((await state()).blocks[0].minutesDone, 75)
-      await id('nav-progress').click()
+      await id('nav-home').click()
       await id('toggle-activity').click()
       await until(() => cell(WED, 'level'), '2')
     })
@@ -191,7 +221,7 @@ try {
     })
     await check('S starts and D finishes', async () => {
       await page.reload()
-      await id('nav-today').click()
+      await id('nav-home').click()
       await id('now-title').waitFor()
       await page.keyboard.press('s')
       await until(() => status(WED), 'started')
@@ -202,7 +232,7 @@ try {
       await until(() => status(WED), 'done')
     })
     await check('A opens the add-problem form', async () => {
-      await id('nav-today').click()
+      await id('nav-home').click()
       await page.evaluate(() => document.activeElement?.blur())
       await page.keyboard.press('a')
       await until(() => page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'problem-name')
@@ -210,11 +240,89 @@ try {
   })
 
   await withApp('friday', tempDir(), '2027-01-22T12:00:00-06:00', async ({ id }) => {
+    await check("the helper types the welcome and today's agenda, and its bubble grows", async () => {
+      const height = async () => (await id('bubble').boundingBox()).height
+      const before = await height()
+      await until(() => id('helper-agenda').getAttribute('data-typing'), 'false')
+      assert.match(await id('helper-agenda').innerText(), /^Hey Lawrence, welcome back\. .*\nNothing is scheduled today\.\nNext up: Sat, Jan 23 at 10:30 AM/)
+      await until(async () => (await height()) > before, true, 'the bubble did not grow')
+      await id('nav-leetcode').click()
+      await id('nav-home').click()
+      assert.equal(await id('helper-agenda').getAttribute('data-typing'), 'false', 'it typed the welcome again')
+    })
     await check('Friday says free', async () => {
-      await id('nav-today').click()
+      await id('nav-home').click()
       assert.match(await id('now-title').innerText(), /\bfree\b/i)
     })
   })
+
+  const gemini = await fakeGemini()
+  try {
+    const data = tempDir()
+    await withApp('helper', data, MID_BLOCK, async ({ page, id, state, status }) => {
+      const ask = async (question) => { await id('helper-input').fill(question); await page.keyboard.press('Enter') }
+      const connect = async (key) => { await id('helper-key').fill(key); await id('helper-connect').click() }
+      const nineTenths = async (input, button) => {
+        const [a, b] = [await id(input).boundingBox(), await id(button).boundingBox()]
+        assert.ok(Math.abs(a.width / (a.width + b.width) - 0.9) < 0.01 && a.y === b.y, `${input} is ${a.width} wide, its button ${b.width}`)
+        return a
+      }
+      await check('the key box fills 9/10 of its row, with the note below', async () => {
+        const box = await nineTenths('helper-key', 'helper-connect')
+        assert.ok((await page.locator('#key-help').boundingBox()).y >= box.y + box.height)
+      })
+      await check('a wrong key is refused and not saved', async () => {
+        await connect('wrong-key-that-is-long-enough')
+        await page.getByRole('alert').waitFor()
+        assert.match(await page.getByRole('alert').innerText(), /didn't accept the key/)
+        assert.equal((await state()).helperConnected, false)
+      })
+      await check('a working key connects, and is encrypted on disk', async () => {
+        await connect(KEY)
+        await id('helper-input').waitFor()
+        await nineTenths('helper-input', 'helper-ask')
+        assert.ok(!readFileSync(join(data, 'gemini-key')).includes(KEY), 'the key is readable on disk')
+        assert.ok(!JSON.stringify(await state()).includes(KEY), 'the key reached the window')
+      })
+      await check('the helper thinks, then types its answer', async () => {
+        await page.evaluate((d) => window.tracker.setBlock(d, 'off', { reason: 'private reason' }), '2027-01-19')
+        await ask('What should I focus on today?')
+        await id('helper-dots').waitFor()
+        await id('helper-reply').waitFor()
+        assert.ok((await id('helper-reply').innerText()).length < REPLY.length, 'the whole answer appeared at once')
+        await until(() => id('helper-reply').innerText(), REPLY)
+      })
+      await check('Gemini gets the plan and today, but no calendar IDs or day-off reasons', async () => {
+        const sent = JSON.stringify(gemini.requests[0])
+        assert.match(sent, /2027-01-20 Wed \(today\)/)
+        assert.ok(!sent.includes(plan.schedule[0].seriesId) && !sent.includes('private reason'))
+      })
+      await check('an answer survives switching screens, and a follow-up has the conversation', async () => {
+        await id('nav-leetcode').click()
+        await id('nav-home').click()
+        assert.equal(await id('helper-reply').innerText(), REPLY)
+        await ask('And after that?')
+        await until(async () => gemini.requests.length, 2)
+        assert.deepEqual(gemini.requests[1].contents.map((c) => [c.role, c.parts[0].text]),
+          [['user', 'What should I focus on today?'], ['model', REPLY], ['user', 'And after that?']])
+      })
+      await check('Back to agenda returns to the agenda, and Start works while an answer shows', async () => {
+        await id('helper-back').waitFor()
+        await id('btn-start').click()
+        await until(() => status(WED), 'started')
+        await id('helper-back').click()
+        assert.match(await id('helper-agenda').innerText(), /^Hey Lawrence, welcome back/)
+      })
+    }, gemini.env)
+    await withApp('helper restart', data, MID_BLOCK, async ({ page, id }) => {
+      await check('the key still works after a restart, and a cut-off answer says so', async () => {
+        await id('helper-input').fill('Cut this off')
+        await page.keyboard.press('Enter')
+        await page.getByRole('alert').waitFor()
+        assert.match(await id('bubble').innerText(), /cut off/)
+      })
+    }, gemini.env)
+  } finally { gemini.close() }
 } finally {
   for (const d of temps) rmSync(d, { recursive: true, force: true, maxRetries: 3 })
 }

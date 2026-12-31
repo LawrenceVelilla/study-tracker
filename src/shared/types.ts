@@ -68,6 +68,8 @@ export interface AppState {
   ticks: string[]
   /** Add to Date.now(). Zero unless STUDY_TRACKER_NOW is set. */
   clockOffsetMs: number
+  /** True once a Gemini key is saved. The key itself never leaves the main process. */
+  helperConnected: boolean
 }
 
 /** window.tracker. Every write returns the fresh state. Rejects with a readable Error on invalid input. */
@@ -78,4 +80,8 @@ export interface TrackerApi {
   addProblem(p: { name: string; topic: string; result: ProblemResult }): Promise<AppState>
   deleteProblem(id: number): Promise<AppState>
   setTick(id: string, done: boolean): Promise<AppState>
+  /** Checks a Gemini API key with Google, then saves it encrypted. */
+  connectHelper(key: string): Promise<AppState>
+  /** Asks the helper. onText gets each piece of the answer as it arrives; resolves when the answer is complete. */
+  ask(question: string, onText: (text: string) => void): Promise<void>
 }

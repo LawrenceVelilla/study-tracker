@@ -3,7 +3,9 @@ import {
   addDays, blockOn, coreMinutes, leetcodeTotal, mondayOf, nextCheckpoint, nextTarget, nowView, taskOn, topicsOn,
   weekCore, zonedToUtc
 } from '../../shared/schedule'
-import type { BlockRecord, BlockStatus, ISODate, ScheduleBlock } from '../../shared/types'
+import type { BlockRecord, BlockStatus, ISODate, Plan, ScheduleBlock } from '../../shared/types'
+import { Grid } from './Grid'
+import { Helper } from './Helper'
 import { fmtClock, fmtDay, fmtHours, fmtMinutes, fmtShort, isShortcut, minutesBetween, useAct, type ScreenProps } from './lib'
 import { PlanTree } from './PlanTree'
 
@@ -15,7 +17,30 @@ function answerText(r: BlockRecord): string {
   return r.status === 'done' ? 'done' : 'missed'
 }
 
-export function Today({ state, now, today, onState }: ScreenProps) {
+/** What the helper opens with. It leaves out anything that changes by the minute, so the text stays still. */
+function agenda(plan: Plan, blocks: BlockRecord[], now: Date, today: ISODate): string {
+  const view = nowView(plan, blocks, now)
+  const block = blockOn(plan, today)
+  const lines = ["Hey Lawrence, welcome back. Here is today's agenda."]
+  if (block && view.kind !== 'finished' && view.date === today) {
+    lines.push(`${block.title}, ${fmtClock(block.coreStart)} to ${fmtClock(block.coreEnd)}.`)
+    const topics = topicsOn(plan, today)
+    const task = taskOn(plan, today)
+    if (topics.length) lines.push(`Topics: ${topics.join(', ')}.`)
+    if (task) lines.push(`Task: ${task}.`)
+    return lines.join('\n')
+  }
+  const record = blocks.find((b) => b.date === today)
+  lines.push(!block ? 'Nothing is scheduled today.'
+    : isAnswered(record) ? `Today is marked ${answerText(record!)}.`
+    : `${block.title} ended at ${fmtClock(block.coreEnd)}. How did it go?`)
+  lines.push(view.kind === 'finished' ? 'That was the last block of the plan.'
+    : `Next up: ${fmtDay(view.date)} at ${fmtClock(view.block.coreStart)}, ${view.block.title}.`)
+  return lines.join('\n')
+}
+
+export function Home(props: ScreenProps) {
+  const { state, now, today, helper, onState } = props
   const { plan, blocks, problems } = state
   const { act, error, busy } = useAct(onState)
   const [form, setForm] = useState<'' | 'partly' | 'off'>('')
@@ -58,7 +83,10 @@ export function Today({ state, now, today, onState }: ScreenProps) {
 
   return (
     <>
-      <section className="card now" aria-label="Now">
+      <Helper helper={helper} agenda={agenda(plan, blocks, now, today)} connected={state.helperConnected} onState={onState} />
+      <Grid {...props} />
+
+      <section className="card now" aria-label="Today">
         {view.kind === 'finished' && <h1 data-testid="now-title">The plan is finished</h1>}
 
         {view.kind !== 'finished' && isToday && (
@@ -74,6 +102,22 @@ export function Today({ state, now, today, onState }: ScreenProps) {
                 : `Starts in ${fmtMinutes(minutesBetween(now, view.startsAt))}`}
             </p>
             <BlockDetails state={state} date={view.date} />
+          </>
+        )}
+
+        {view.kind === 'next' && !isToday && (
+          <>
+            <h1 data-testid="now-title">You're free</h1>
+            <p className="time">
+              Next: {fmtDay(view.date)} at {fmtClock(view.block.coreStart)}
+            </p>
+            <p>{view.block.title}</p>
+            <BlockDetails state={state} date={view.date} />
+          </>
+        )}
+
+        {view.kind !== 'finished' && isToday && (
+          <>
             <div className="actions">
               {current && !started && (
                 <button ref={startRef} className="primary" data-testid="btn-start" aria-keyshortcuts="s" disabled={busy}
@@ -114,17 +158,6 @@ export function Today({ state, now, today, onState }: ScreenProps) {
                 <button type="button" className="quiet" onClick={() => setForm('')}>Cancel</button>
               </form>
             )}
-          </>
-        )}
-
-        {view.kind === 'next' && !isToday && (
-          <>
-            <h1 data-testid="now-title">You're free</h1>
-            <p className="time">
-              Next: {fmtDay(view.date)} at {fmtClock(view.block.coreStart)}
-            </p>
-            <p>{view.block.title}</p>
-            <BlockDetails state={state} date={view.date} />
           </>
         )}
 
