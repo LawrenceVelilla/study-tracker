@@ -1,5 +1,6 @@
 import { leetcodeTotal } from '../../shared/schedule'
 import { fmtDay, fmtShort, useAct, type ScreenProps } from './lib'
+import { Videos } from './Videos'
 
 export function Progress({ state, today, onState }: ScreenProps) {
   const { plan, problems, ticks } = state
@@ -44,6 +45,8 @@ export function Progress({ state, today, onState }: ScreenProps) {
         </tbody>
       </table>
       </section>
+
+      <Videos state={state} onState={onState} />
     </>
   )
 }

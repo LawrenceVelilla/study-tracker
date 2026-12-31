@@ -5,7 +5,7 @@ import { parsePlan } from '../src/main/plan'
 
 const plan = parsePlan(readFileSync('seed/plan.json', 'utf8'))
 const at = (now: string, blocks: Parameters<typeof describeNow>[0]['blocks'] = []) =>
-  describeNow({ plan, blocks, problems: [], ticks: [`${plan.checkpoints[0].date}:0`], clockOffsetMs: 0, helperConnected: false }, new Date(now))
+  describeNow({ plan, blocks, problems: [], videos: [], ticks: [`${plan.checkpoints[0].date}:0`], clockOffsetMs: 0, helperConnected: false }, new Date(now))
 
 test('describes the days around now, with status and without the reason for a day off', () => {
   const text = at('2027-01-20T19:30:00-06:00', [
