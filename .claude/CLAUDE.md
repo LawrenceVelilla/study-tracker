@@ -11,7 +11,7 @@ Small personal Mac app: Electron, React, TypeScript, SQLite. See README.md for r
 
 ## Rules that are easy to break
 
-- Google, Gemini and database code stays in `src/main`, and so do all keys. The interface only uses `window.tracker`.
+- Google, AI provider and database code stays in `src/main`, and so do all keys. Never read, print or commit `.env`. In a new worktree, link it: `ln -s ../../../.env .env`. The interface only uses `window.tracker`.
 - Schedule logic in `src/shared` stays pure. Use the `America/Edmonton` zone name, never a fixed offset.
 - Never write to Google Calendar without an approval, edit a whole series, or touch events the app doesn't own.
 - Never test against real saved progress. Set `STUDY_TRACKER_DATA` to a temporary folder.

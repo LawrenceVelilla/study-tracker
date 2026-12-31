@@ -26,7 +26,13 @@ export function App() {
   useEffect(() => {
     window.tracker.getState().then(setState, (e) => setError(errorText(e)))
     const timer = setInterval(() => setClock(Date.now()), 15_000)
-    return () => clearInterval(timer)
+    // Coming back from editing the key file.
+    const refresh = () => void window.tracker.getState().then(setState, () => {})
+    window.addEventListener('focus', refresh)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+    }
   }, [])
 
   // Braces matter: scrollTo returns a promise in current Chromium, which React would take for a cleanup.

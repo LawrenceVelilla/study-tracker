@@ -28,16 +28,21 @@ To back up, quit the app and copy the whole folder.
 
 ## The helper
 
-The face on Home answers questions about the plan, using Gemini 3.5 Flash-Lite. Everything else works without it. To connect it:
+The face on Home answers questions about the plan, using a Gemini, OpenAI or Claude model. Everything else works without it. To connect it:
 
-1. In [Google AI Studio](https://aistudio.google.com), create a project and API key just for this app.
-2. Set up billing. Google AI Pro includes $10 of API credit a month (**Claim monthly credits**), but it only applies while a prepaid balance, usually $5 or more, is above $0. Leave auto-reload off and set a monthly spend cap.
-3. Paste the key into the box on Home.
+1. On Home, click **Open key file**. It opens `.env` in this folder, and makes it first if needed.
+2. Fill in a key for each provider you want, then save:
+   - `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com)
+   - `OPENAI_API_KEY` from the [OpenAI dashboard](https://platform.openai.com/api-keys)
+   - `ANTHROPIC_API_KEY` from the [Claude Console](https://platform.claude.com)
+3. Go back to the app and choose a model under the question box.
 
-The key is encrypted with the Mac's Keychain and saved as `gemini-key` next to the saved progress. To disconnect, quit the app and delete that file.
+API use is billed by each provider, separately from chat subscriptions, so set a spending limit there. Google AI Pro includes $10 of Gemini API credit a month (**Claim monthly credits** in AI Studio), but it only applies while a prepaid balance is above $0.
 
-- Each question sends Google the plan, block statuses, recent problems and checkpoint ticks. Reasons for days off and calendar IDs are never sent. Without billing set up, Google may use questions to improve its products and have people read them.
-- The conversation is forgotten when the app closes.
+The key file is plain text, and git ignores it, so it won't be committed. The models in the menu are listed in `src/main/models.ts`.
+
+- Each question sends the chosen provider the plan, block statuses, recent problems and checkpoint ticks. Reasons for days off and calendar IDs are never sent. Without billing set up on Gemini, Google may use questions to improve its products and have people read them.
+- The conversation is forgotten when the app closes. If you switch models, the new provider gets the last few messages too.
 - It only reads. It can't see Google Calendar yet, only the study blocks in the plan.
 - An ElevenLabs voice would go in `src/renderer/src/voice.ts`.
 

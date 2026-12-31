@@ -83,7 +83,7 @@ export function Home(props: ScreenProps) {
 
   return (
     <>
-      <Helper helper={helper} agenda={agenda(plan, blocks, now, today)} connected={state.helperConnected} onState={onState} />
+      <Helper helper={helper} agenda={agenda(plan, blocks, now, today)} models={state.helperModels} onState={onState} />
       <Grid {...props} />
 
       <section className="card now" aria-label="Today">

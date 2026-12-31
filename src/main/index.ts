@@ -5,7 +5,8 @@ import { localDate } from '../shared/schedule'
 import type { AppState, TrackerApi } from '../shared/types'
 import { createAgent } from './agent'
 import { openDb } from './db'
-import { keyStore } from './gemini'
+import { openKeys, readKeys } from './keys'
+import { listModels } from './models'
 import { parsePlan } from './plan'
 import { videoStore } from './videos'
 
@@ -65,9 +66,8 @@ function start(): void {
   }
   app.on('will-quit', () => db.close())
 
-  const key = keyStore(join(app.getPath('userData'), 'gemini-key'))
   const videos = videoStore(join(app.getPath('userData'), 'videos'))
-  const state = (): AppState => ({ plan, blocks: db.blocks(), problems: db.problems(), videos: db.videos(), ticks: db.ticks(), clockOffsetMs, helperConnected: key.connected() })
+  const state = (): AppState => ({ plan, blocks: db.blocks(), problems: db.problems(), videos: db.videos(), ticks: db.ticks(), clockOffsetMs, helperModels: listModels(readKeys()) })
   const now = () => new Date(Date.now() + clockOffsetMs)
   const today = () => localDate(now(), plan.timeZone)
   const handle = <K extends Exclude<keyof TrackerApi, 'ask' | 'addVideo'>>(name: K, run: (...args: Parameters<TrackerApi[K]>) => void | Promise<void>) =>
@@ -90,10 +90,10 @@ function start(): void {
     await videos.trash(video.file)
     db.deleteVideo(video.id)
   })
-  handle('connectHelper', (input) => key.save(input))
-  const ask = createAgent(key.read)
-  ipcMain.handle('tracker:ask', (event, question) =>
-    ask(question, state(), now(), (text) => {
+  handle('openKeys', openKeys)
+  const ask = createAgent(readKeys)
+  ipcMain.handle('tracker:ask', (event, question, model) =>
+    ask(question, model, state(), now(), (text) => {
       if (!event.sender.isDestroyed()) event.sender.send('tracker:ask-text', text)
     }))
 
