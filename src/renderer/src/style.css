@@ -141,16 +141,15 @@ nav button[aria-current] { color: #fff; background: none; }
 .stats dd { margin-top: 4px; color: var(--muted); font-size: 14px; }
 .stats b { display: block; font-size: 22px; color: var(--text); white-space: nowrap; }
 
+/* Clearer glass than the other cards: the page's colours show through the diagram. */
+.card:has(> .tree) { background: rgb(255 255 255 / 0.3); backdrop-filter: blur(22px) saturate(180%); }
+
 /* Plan tree. Every child draws its own elbow; the parent draws a short stem to the shared trunk. */
-.tree {
-  --wire: #b9bba4; --reach: 22px; display: flex; align-items: center;
-  margin: 0 -22px -20px; padding: 18px 22px; border-top: 1px solid rgb(43 46 34 / 0.07); border-radius: 0 0 17px 17px;
-  background: radial-gradient(var(--dot) 1px, transparent 1px) 0 0 / 18px 18px;
-}
+.tree { --wire: #b9bba4; --reach: 22px; display: flex; align-items: center; }
 .tree small { display: block; font-family: -apple-system, system-ui, sans-serif; font-size: 12px; font-weight: 400; line-height: 1.4; }
 .node { position: relative; flex: none; border-radius: 10px; line-height: 1.35; font-weight: 600; font-size: 14px; }
 .root { width: 122px; padding: 12px; background: var(--olive); color: #fff; }
-.period { width: 196px; min-height: 0; padding: 7px 12px; border: 1px solid var(--wire); background: #fffefa; text-align: left; }
+.period { width: 196px; min-height: 0; padding: 7px 12px; border: 1px solid var(--wire); background: rgb(255 255 255 / 0.5); text-align: left; }
 .period small { color: var(--muted); }
 .period .flag { color: var(--olive); font-weight: 600; }
 .period .flag::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; rotate: 45deg; background: var(--olive); }
@@ -168,8 +167,7 @@ nav button[aria-current] { color: #fff; background: none; }
 .current > .period { background: var(--olive-tint); border-color: var(--olive); }
 .current { --wire: var(--olive); }
 .kids > .current::after { border-color: #b9bba4; }
-/* Solid, so no dots run behind the letters. */
-.leaf { font-size: 13.5px; line-height: 1.4; padding: 3px 10px; border-radius: 8px; background: #fffefa; }
+.leaf { font-size: 13.5px; line-height: 1.4; padding: 2px 0 2px 8px; }
 .leaf span { display: block; }
 .leaf b { display: block; font-size: 12px; font-weight: 600; color: var(--olive); }
 
@@ -275,5 +273,5 @@ h1 + .muted { margin-top: 6px; }
 }
 @media (prefers-reduced-transparency: reduce) {
   nav, .titlebar { background: var(--bg); backdrop-filter: none; }
-  .card, .bubble { background: #fffefa; backdrop-filter: none; }
+  .card, .card:has(> .tree), .bubble { background: #fffefa; backdrop-filter: none; }
 }
