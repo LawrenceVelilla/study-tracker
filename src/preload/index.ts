@@ -19,12 +19,12 @@ const tracker: TrackerApi = {
   // Only a file the user picked has a path, so the window can't name one itself.
   addVideo: (file, details) => call('addVideo', webUtils.getPathForFile(file), details),
   deleteVideo: (id) => call('deleteVideo', id),
-  connectHelper: (key) => call('connectHelper', key),
-  ask: async (question, onText) => {
+  openKeys: () => call('openKeys'),
+  ask: async (question, model, onText) => {
     const listener = (_event: unknown, text: string) => onText(text)
     ipcRenderer.on('tracker:ask-text', listener)
     try {
-      await call<void>('ask', question)
+      await call<void>('ask', question, model)
     } finally {
       ipcRenderer.off('tracker:ask-text', listener)
     }

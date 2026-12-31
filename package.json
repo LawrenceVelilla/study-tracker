@@ -13,6 +13,10 @@
     "test": "ELECTRON_RUN_AS_NODE=1 electron node_modules/vitest/vitest.mjs run"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.129",
+    "@ai-sdk/google": "^4.0.150",
+    "@ai-sdk/openai": "^4.0.145",
+    "ai": "^7.1.23",
     "better-sqlite3": "^13.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -61,6 +61,8 @@ export type ProblemResult = 'alone' | 'help' | 'missed'
 export interface Problem { id: number; date: ISODate; name: string; topic: string; result: ProblemResult }
 /** A recording of working through a problem. `file` is its name in the app's own videos folder. */
 export interface Video { id: number; date: ISODate; title: string; description: string; tags: string[]; file: string }
+/** A model the helper can use. `ready` means its provider has a key; the key itself never leaves the main process. */
+export interface HelperModel { id: string; name: string; provider: string; ready: boolean }
 
 export interface AppState {
   plan: Plan
@@ -71,8 +73,7 @@ export interface AppState {
   ticks: string[]
   /** Add to Date.now(). Zero unless STUDY_TRACKER_NOW is set. */
   clockOffsetMs: number
-  /** True once a Gemini key is saved. The key itself never leaves the main process. */
-  helperConnected: boolean
+  helperModels: HelperModel[]
 }
 
 /** window.tracker. Every write returns the fresh state. Rejects with a readable Error on invalid input. */
@@ -87,8 +88,8 @@ export interface TrackerApi {
   addVideo(file: File, details: { title: string; description: string; tags: string[] }): Promise<AppState>
   /** Moves the app's copy to the Trash. */
   deleteVideo(id: number): Promise<AppState>
-  /** Checks a Gemini API key with Google, then saves it encrypted. */
-  connectHelper(key: string): Promise<AppState>
-  /** Asks the helper. onText gets each piece of the answer as it arrives; resolves when the answer is complete. */
-  ask(question: string, onText: (text: string) => void): Promise<void>
+  /** Opens the file with the API keys in a text editor. */
+  openKeys(): Promise<AppState>
+  /** Asks the helper, using the model with this id. onText gets each piece of the answer as it arrives; resolves when the answer is complete. */
+  ask(question: string, model: string, onText: (text: string) => void): Promise<void>
 }

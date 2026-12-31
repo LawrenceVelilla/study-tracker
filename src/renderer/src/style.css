@@ -95,7 +95,7 @@ nav button[aria-current] { color: #fff; background: none; }
 
 /* Helper: a face, a speech bubble and a question box, straight on the page. All of it speaks in Nimbus Mono. */
 .helper { display: grid; grid-template-columns: 148px 1fr; gap: 0 26px; align-items: end; min-height: 204px; margin-bottom: 18px; }
-.helper, .helper :is(button, input) { font-family: var(--mono); }
+.helper, .helper :is(button, input, select) { font-family: var(--mono); }
 /* The figure leaves room around itself for gestures, so its canvas is larger than its column. */
 .face { height: 190px; }
 .face canvas { width: 236px !important; height: 236px !important; margin: -42px 0 0 -44px; pointer-events: none; }
@@ -117,8 +117,11 @@ nav button[aria-current] { color: #fff; background: none; }
 .ask { display: grid; grid-template-columns: 9fr 1fr; gap: 8px; }
 .ask input:not([type='radio']) { min-width: 0; height: 40px; padding: 0 18px; border-radius: 999px; background: rgb(255 255 255 / 0.7); }
 .ask button { padding: 0; border-radius: 999px; font: 18px/1 -apple-system, system-ui, sans-serif; }
-.ask p { grid-column: 1 / -1; width: fit-content; margin-left: 12px; padding: 0 6px; font-size: 13px; backdrop-filter: blur(6px); border-radius: 6px; }
-.ask p.error { margin-top: 0; }
+.model { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: -6px 0 0 12px; font-size: 13px; }
+.model select { height: 28px; padding: 0 6px; border: 0; border-radius: 8px; font-size: 13px; color: var(--muted); background: transparent; }
+.model select:hover { background: rgb(255 255 255 / 0.6); }
+.model button { font-size: 13px; }
+.model p { padding: 0 6px; backdrop-filter: blur(6px); border-radius: 6px; }
 
 /* Home */
 .time { margin-top: 6px; font-size: 18px; color: var(--olive); font-weight: 550; font-variant-numeric: tabular-nums; }

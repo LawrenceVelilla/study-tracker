@@ -1,9 +1,10 @@
+import type { ModelMessage } from 'ai'
 import {
   addDays, blockOn, coreMinutes, isoWeekday, leetcodeTotal, localDate, mondayOf, nextCheckpoint, nextTarget, periodOn,
   taskOn, topicsOn, weekCore,
 } from '../shared/schedule'
 import type { AppState, Plan } from '../shared/types'
-import { streamAnswer, type Turn } from './gemini'
+import { streamAnswer, type Keys } from './models'
 
 const HISTORY = 10 // messages, so five questions and answers
 
@@ -55,17 +56,17 @@ export function describeNow(state: AppState, now: Date): string {
   ].filter(Boolean).join('\n')
 }
 
-/** Keeps the conversation until the app closes. */
-export function createAgent(readKey: () => Promise<string>) {
-  const history: Turn[] = []
+/** Keeps the conversation until the app closes, whichever models answer. */
+export function createAgent(readKeys: () => Keys) {
+  const history: ModelMessage[] = []
 
-  return async function ask(question: unknown, state: AppState, now: Date, onText: (text: string) => void): Promise<void> {
+  return async function ask(question: unknown, model: unknown, state: AppState, now: Date, onText: (text: string) => void): Promise<void> {
     if (typeof question !== 'string' || !question.trim() || question.length > 1000) {
       throw new Error('Ask a question of up to 1,000 characters.')
     }
-    const user: Turn = { role: 'user', parts: [{ text: question.trim() }] }
+    const user: ModelMessage = { role: 'user', content: question.trim() }
     const system = `${instructions(state.plan)}\n\nThe current state:\n${describeNow(state, now)}`
-    const text = await streamAnswer(await readKey(), system, [...history.slice(-HISTORY), user], onText)
-    history.push(user, { role: 'model', parts: [{ text }] })
+    const text = await streamAnswer(model, readKeys(), system, [...history.slice(-HISTORY), user], onText)
+    history.push(user, { role: 'assistant', content: text })
   }
 }

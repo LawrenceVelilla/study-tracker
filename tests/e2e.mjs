@@ -1,6 +1,6 @@
 // Run after `npm run build`: node tests/e2e.mjs
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -38,33 +38,53 @@ async function until(read, want, what) {
 /** Stands in for Gemini: checks the key, records each question, waits, then streams the reply in uneven pieces. */
 const REPLY = 'Sliding window first. Then log two problems before 9:30.'
 const KEY = 'test-key-that-is-long-enough'
-async function fakeGemini() {
+/** Stands in for all three providers, each with its own address, key header and stream format. */
+async function fakeProviders() {
   const requests = []
   const server = createServer(async (req, res) => {
     let body = ''
     for await (const chunk of req) body += chunk
-    if (req.headers['x-goog-api-key'] !== KEY) {
-      res.writeHead(400, { 'content-type': 'application/json' })
-      return res.end(JSON.stringify({ error: { code: 400, message: 'API key not valid.', details: [{ reason: 'API_KEY_INVALID' }] } }))
+    const [provider, key] = req.url.startsWith('/v1beta/models/gemini') ? ['gemini', req.headers['x-goog-api-key']]
+      : req.url === '/v1/responses' ? ['openai', req.headers.authorization?.replace('Bearer ', '')]
+      : req.url === '/v1/messages' && req.headers['anthropic-version'] ? ['anthropic', req.headers['x-api-key']] : []
+    if (key !== KEY) {
+      res.writeHead(provider === 'gemini' ? 400 : 401, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({ error: { message: 'Bad key.', details: [{ reason: 'API_KEY_INVALID' }] } }))
     }
-    if (req.method === 'GET') return res.end('{}')
-    requests.push(JSON.parse(body))
+    requests.push({ provider, body: JSON.parse(body) })
     const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-    const send = (candidate) => res.write(`data: ${JSON.stringify({ candidates: [candidate] })}\r\n\r\n`)
+    const send = (data) => res.write(`event: x\r\ndata: ${JSON.stringify(data)}\r\n\r\n`)
+    const part = (text, more) => ({ candidates: [{ content: { role: 'model', parts: [{ text, ...more }] } }] })
+    const usage = { input_tokens: 1, output_tokens: 1 }
+    const response = { id: 'r', created_at: 1, model: 'm', usage }
+    const [first, piece, last] = {
+      gemini: [[part('private thinking', { thought: true })], (t) => part(t), [{ candidates: [{ finishReason: 'STOP' }] }]],
+      openai: [[{ type: 'response.created', response }, { type: 'response.output_item.added', output_index: 0, item: { type: 'message', id: 'i' } }],
+        (delta) => ({ type: 'response.output_text.delta', item_id: 'i', delta }),
+        [{ type: 'response.output_item.done', output_index: 0, item: { type: 'message', id: 'i' } }, { type: 'response.completed', response }]],
+      anthropic: [[
+        { type: 'message_start', message: { id: 'm', model: 'm', role: 'assistant', content: [], stop_reason: null, usage } },
+        { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } },
+        { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'private thinking' } },
+        { type: 'content_block_stop', index: 0 },
+        { type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } },
+      ], (text) => ({ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text } }),
+      [{ type: 'content_block_stop', index: 1 }, { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage }, { type: 'message_stop' }]],
+    }[provider]
     await wait(700)
     res.writeHead(200, { 'content-type': 'text/event-stream' })
-    if (body.includes('Cut this off')) { send({ content: { role: 'model', parts: [{ text: 'Half an ' }] } }); return res.end() }
-    send({ content: { role: 'model', parts: [{ text: 'private thinking', thought: true }] } })
-    for (const text of REPLY.match(/.{1,9}/g)) { send({ content: { role: 'model', parts: [{ text }] } }); await wait(60) }
-    send({ content: { role: 'model', parts: [{ text: '' }] }, finishReason: 'STOP' })
+    first.forEach(send)
+    if (body.includes('Cut this off')) { send(piece('Half an ')); return res.end() }
+    for (const text of REPLY.match(/.{1,9}/g)) { send(piece(text)); await wait(60) }
+    last.forEach(send)
     res.end()
   })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
-  return { requests, env: { STUDY_TRACKER_GEMINI_URL: `http://127.0.0.1:${server.address().port}` }, close: () => server.close() }
+  return { requests, env: { STUDY_TRACKER_AI_URL: `http://127.0.0.1:${server.address().port}` }, close: () => server.close() }
 }
 
 async function withApp(label, data, now, fn, extraEnv = {}) {
-  const env = { ...process.env, STUDY_TRACKER_DATA: data, STUDY_TRACKER_NOW: now, ...extraEnv }
+  const env = { ...process.env, STUDY_TRACKER_DATA: data, STUDY_TRACKER_NOW: now, STUDY_TRACKER_KEYS: join(data, 'keys/.env'), ...extraEnv } // never the real keys
   delete env.ELECTRON_RUN_AS_NODE
   let app
   const errors = []
@@ -106,7 +126,7 @@ try {
       assert.equal(await page.evaluate(() => typeof window.require), 'undefined')
       assert.equal(await page.evaluate(() => typeof window.process), 'undefined')
       assert.deepEqual(await page.evaluate(() => Object.keys(window.tracker).sort()),
-        ['addProblem', 'addVideo', 'ask', 'connectHelper', 'deleteProblem', 'deleteVideo', 'getState', 'setBlock', 'setTick'])
+        ['addProblem', 'addVideo', 'ask', 'deleteProblem', 'deleteVideo', 'getState', 'openKeys', 'setBlock', 'setTick'])
     })
     await check('shows the current block and its topics', async () => {
       await id('now-title').waitFor()
@@ -314,33 +334,44 @@ try {
     })
   })
 
-  const gemini = await fakeGemini()
+  const ai = await fakeProviders()
   try {
     const data = tempDir()
-    await withApp('helper', data, MID_BLOCK, async ({ page, id, state, status }) => {
+    await withApp('helper', data, MID_BLOCK, async ({ app, page, id, state, status }) => {
+      const keyFile = join(data, 'keys/.env')
+      const saveKeys = async (text) => { writeFileSync(keyFile, text); await page.evaluate(() => window.dispatchEvent(new Event('focus'))) }
       const ask = async (question) => { await id('helper-input').fill(question); await page.keyboard.press('Enter') }
-      const connect = async (key) => { await id('helper-key').fill(key); await id('helper-connect').click() }
-      const nineTenths = async (input, button) => {
-        const [a, b] = [await id(input).boundingBox(), await id(button).boundingBox()]
-        assert.ok(Math.abs(a.width / (a.width + b.width) - 0.9) < 0.01 && a.y === b.y, `${input} is ${a.width} wide, its button ${b.width}`)
-        return a
-      }
-      await check('the key box fills 9/10 of its row, with the note below', async () => {
-        const box = await nineTenths('helper-key', 'helper-connect')
-        assert.ok((await page.locator('#key-help').boundingBox()).y >= box.y + box.height)
+      await check('Open key file makes a private file with a line for each provider, and never overwrites it', async () => {
+        assert.equal(await id('helper-input').count(), 0)
+        // Stand-in for the text editor, so the test doesn't open one.
+        await app.evaluate(() => {
+          process.getBuiltinModule('child_process').execFile = (...args) => { globalThis.opened = args.slice(0, 2) }
+          process.getBuiltinModule('module').syncBuiltinESMExports()
+        })
+        await id('helper-keys').click()
+        await until(() => app.evaluate(() => globalThis.opened?.flat().join(' ')), `open -t ${keyFile}`)
+        assert.match(readFileSync(keyFile, 'utf8'), /^GEMINI_API_KEY=\nOPENAI_API_KEY=\nANTHROPIC_API_KEY=$/m)
+        assert.equal(statSync(keyFile).mode & 0o777, 0o600)
+        assert.ok((await state()).helperModels.every((m) => !m.ready))
+        writeFileSync(keyFile, '# mine')
+        await id('helper-keys').click()
+        assert.equal(readFileSync(keyFile, 'utf8'), '# mine')
       })
-      await check('a wrong key is refused and not saved', async () => {
-        await connect('wrong-key-that-is-long-enough')
-        await page.getByRole('alert').waitFor()
-        assert.match(await page.getByRole('alert').innerText(), /didn't accept the key/)
-        assert.equal((await state()).helperConnected, false)
-      })
-      await check('a working key connects, and is encrypted on disk', async () => {
-        await connect(KEY)
+      await check('a key works without a restart, and only its provider can be chosen', async () => {
+        await saveKeys('GEMINI_API_KEY=wrong')
         await id('helper-input').waitFor()
-        await nineTenths('helper-input', 'helper-ask')
-        assert.ok(!readFileSync(join(data, 'gemini-key')).includes(KEY), 'the key is readable on disk')
-        assert.ok(!JSON.stringify(await state()).includes(KEY), 'the key reached the window')
+        const [a, b] = [await id('helper-input').boundingBox(), await id('helper-ask').boundingBox()]
+        assert.ok(Math.abs(a.width / (a.width + b.width) - 0.9) < 0.01 && a.y === b.y, `the input is ${a.width} wide, its button ${b.width}`)
+        assert.ok((await id('helper-model').boundingBox()).y >= a.y + a.height)
+        assert.deepEqual(await id('helper-model').locator('option:enabled').evaluateAll((o) => o.map((x) => x.value.split('-')[0])), ['gemini', 'gemini'])
+      })
+      await check('a wrong key says which line to fix', async () => {
+        await ask('Hello')
+        await page.getByRole('alert').waitFor()
+        assert.match(await page.getByRole('alert').innerText(), /Gemini didn't accept the key. Check GEMINI_API_KEY/)
+        await saveKeys(`GEMINI_API_KEY=${KEY}\nOPENAI_API_KEY="${KEY}"\nANTHROPIC_API_KEY=${KEY}\n`)
+        await until(async () => (await state()).helperModels.every((m) => m.ready), true)
+        assert.ok(!JSON.stringify(await state()).includes(KEY), 'a key reached the window')
       })
       await check('the helper thinks, then types its answer', async () => {
         await page.evaluate((d) => window.tracker.setBlock(d, 'off', { reason: 'private reason' }), '2027-01-19')
@@ -350,19 +381,33 @@ try {
         assert.ok((await id('helper-reply').innerText()).length < REPLY.length, 'the whole answer appeared at once')
         await until(() => id('helper-reply').innerText(), REPLY)
       })
-      await check('Gemini gets the plan and today, but no calendar IDs or day-off reasons', async () => {
-        const sent = JSON.stringify(gemini.requests[0])
+      await check('the provider gets the plan and today, but no calendar IDs or day-off reasons', async () => {
+        const sent = JSON.stringify(ai.requests[0])
         assert.match(sent, /2027-01-20 Wed \(today\)/)
         assert.ok(!sent.includes(plan.schedule[0].seriesId) && !sent.includes('private reason'))
       })
-      await check('an answer survives switching screens, and a follow-up has the conversation', async () => {
+      await check('an answer survives switching screens, and the conversation carries over to other providers', async () => {
         await id('nav-leetcode').click()
         await id('nav-home').click()
         assert.equal(await id('helper-reply').innerText(), REPLY)
-        await ask('And after that?')
-        await until(async () => gemini.requests.length, 2)
-        assert.deepEqual(gemini.requests[1].contents.map((c) => [c.role, c.parts[0].text]),
-          [['user', 'What should I focus on today?'], ['model', REPLY], ['user', 'And after that?']])
+        const plain = (content) => (typeof content === 'string' ? content : content[0].text)
+        const texts = {
+          openai: (b) => b.input.filter((c) => c.role === 'user' || c.role === 'assistant').map((c) => [c.role, plain(c.content)]),
+          anthropic: (b) => b.messages.map((c) => [c.role, plain(c.content)]),
+        }
+        const expected = [['user', 'What should I focus on today?'], ['assistant', REPLY]]
+        for (const [provider, model] of [['openai', 'gpt-6-luna'], ['anthropic', 'claude-haiku-5-5']]) {
+          await until(() => id('helper-model').isEnabled(), true)
+          await id('helper-model').selectOption(model)
+          await ask(`And with ${provider}?`)
+          await until(async () => (await id('helper-reply').count()) && id('helper-reply').innerText(), REPLY)
+          const sent = ai.requests.at(-1)
+          assert.deepEqual([sent.provider, sent.body.model], [provider, model])
+          assert.equal(sent.body.store, provider === 'openai' ? false : undefined)
+          expected.push(['user', `And with ${provider}?`])
+          assert.deepEqual(texts[provider](sent.body), expected)
+          expected.push(['assistant', REPLY])
+        }
       })
       await check('Back to agenda returns to the agenda, and Start works while an answer shows', async () => {
         await id('helper-back').waitFor()
@@ -371,16 +416,25 @@ try {
         await id('helper-back').click()
         assert.match(await id('helper-agenda').innerText(), /^Hey Lawrence, welcome back/)
       })
-    }, gemini.env)
+    }, ai.env)
     await withApp('helper restart', data, MID_BLOCK, async ({ page, id }) => {
-      await check('the key still works after a restart, and a cut-off answer says so', async () => {
+      await check('the chosen model is remembered after a restart, and a cut-off answer says so', async () => {
+        assert.equal(await id('helper-model').inputValue(), 'claude-haiku-5-5')
         await id('helper-input').fill('Cut this off')
         await page.keyboard.press('Enter')
         await page.getByRole('alert').waitFor()
         assert.match(await id('bubble').innerText(), /cut off/)
+        for (const model of ['gemini-3.5-flash-lite', 'gpt-6-luna']) {
+          await id('helper-back').click()
+          await id('helper-model').selectOption(model)
+          await id('helper-input').fill('Cut this off')
+          await page.keyboard.press('Enter')
+          await page.getByRole('alert').waitFor()
+          assert.match(await id('bubble').innerText(), /cut off/, model)
+        }
       })
-    }, gemini.env)
-  } finally { gemini.close() }
+    }, ai.env)
+  } finally { ai.close() }
 } finally {
   for (const d of temps) rmSync(d, { recursive: true, force: true, maxRetries: 3 })
 }

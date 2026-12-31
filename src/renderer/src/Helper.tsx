@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createVisi, Visi } from 'visi-react'
-import type { AppState } from '../../shared/types'
+import type { AppState, HelperModel } from '../../shared/types'
 import { errorText, useAct } from './lib'
 import { voice } from './voice'
 
@@ -29,7 +29,7 @@ export function useHelper() {
     visi.feel(null)
   }
 
-  async function ask(question: string) {
+  async function ask(question: string, model: string) {
     greeted.current = true
     voice?.stop()
     setChat((c) => ({ id: (c?.id ?? 0) + 1, text: '', status: 'thinking' }))
@@ -37,7 +37,7 @@ export function useHelper() {
     visi.think()
     let text = ''
     try {
-      await window.tracker.ask(question, (piece) => {
+      await window.tracker.ask(question, model, (piece) => {
         text += piece
         setChat((c) => c && { ...c, text, status: 'writing' })
         visi.feel('warm')
@@ -65,16 +65,20 @@ export function useHelper() {
 }
 
 /** The face, its speech bubble and the question box. It opens with `agenda`. */
-export function Helper({ helper, agenda, connected, onState }: {
+export function Helper({ helper, agenda, models, onState }: {
   helper: HelperStore
   agenda: string
-  connected: boolean
+  models: HelperModel[]
   onState: (s: AppState) => void
 }) {
   const { visi, chat, busy, greeted, ask, close, onShown } = helper
   const input = useRef<HTMLInputElement>(null)
   const [focused, setFocused] = useState(false)
-  const [changing, setChanging] = useState(false)
+  const { act, error } = useAct(onState)
+  const [picked, setPicked] = useState(() => localStorage.getItem('helper-model'))
+  const ready = models.filter((m) => m.ready)
+  const model = (ready.find((m) => m.id === picked) ?? ready[0])?.id
+  const providers = [...new Set(models.map((m) => m.provider))]
 
   return (
     <section className="helper" aria-label="Your helper">
@@ -87,15 +91,14 @@ export function Helper({ helper, agenda, connected, onState }: {
             ? <Typed key={chat.id} id="helper-reply" text={chat.text} done={chat.status === 'done'} instant={chat.status === 'done'} onShown={onShown} />
             : <div className="dots" data-testid="helper-dots" role="status" aria-label="Thinking"><i /><i /><i /></div>)}
           {chat && !busy && <button className="quiet back" data-testid="helper-back" onClick={close}>Back to agenda</button>}
-          {chat?.status === 'error' && !changing && <button className="quiet back" onClick={() => setChanging(true)}>Change key</button>}
         </Bubble>
-        {!connected || changing ? <Connect onState={onState} onDone={() => { setChanging(false); close() }} /> : (
+        {model && (
           <form className="ask" onSubmit={(e) => {
             e.preventDefault()
             const question = input.current!.value.trim()
             if (!question || busy) return
             input.current!.value = ''
-            void ask(question)
+            void ask(question, model)
           }}>
             <input ref={input} data-testid="helper-input" aria-label="Ask your helper" placeholder="What should I focus on today?"
               maxLength={1000} autoComplete="off"
@@ -104,6 +107,25 @@ export function Helper({ helper, agenda, connected, onState }: {
             <button type="submit" data-testid="helper-ask" aria-label="Ask" title="Ask" disabled={busy}>↵</button>
           </form>
         )}
+        <div className="model">
+          {model
+            ? (
+              <select data-testid="helper-model" aria-label="Model" value={model} disabled={busy}
+                onChange={(e) => { setPicked(e.target.value); localStorage.setItem('helper-model', e.target.value) }}>
+                {providers.map((provider) => {
+                  const own = models.filter((m) => m.provider === provider)
+                  return (
+                    <optgroup key={provider} label={own[0].ready ? provider : `${provider} (no key)`}>
+                      {own.map((m) => <option key={m.id} value={m.id} disabled={!m.ready}>{m.name}</option>)}
+                    </optgroup>
+                  )
+                })}
+              </select>
+            )
+            : <p className="muted">To ask me questions, add a key for {new Intl.ListFormat('en', { type: 'disjunction' }).format(providers)}.</p>}
+          <button className="quiet" data-testid="helper-keys" onClick={() => act(() => window.tracker.openKeys())}>{model ? 'Edit keys' : 'Open key file'}</button>
+          {error && <p className="error" role="alert">{error}</p>}
+        </div>
       </div>
     </section>
   )
@@ -152,22 +174,5 @@ function Typed({ id, text, done, instant, onShown }: { id: string; text: string;
       <p className="sr" role="status">{done ? text : ''}</p>
       <p className="typed" data-testid={id} data-typing={typing || !done} aria-hidden>{skip ? text : text.slice(0, shown)}</p>
     </>
-  )
-}
-
-function Connect({ onState, onDone }: { onState: (s: AppState) => void; onDone: () => void }) {
-  const { act, error, busy } = useAct(onState)
-  return (
-    <form className="ask" onSubmit={async (e) => {
-      e.preventDefault()
-      const key = String(new FormData(e.currentTarget).get('key'))
-      if (await act(() => window.tracker.connectHelper(key))) onDone()
-    }}>
-      <input name="key" type="password" data-testid="helper-key" aria-label="Gemini API key" aria-describedby="key-help"
-        placeholder="Paste a Gemini API key to ask questions" required autoComplete="off" />
-      <button type="submit" data-testid="helper-connect" aria-label={busy ? 'Checking the key' : 'Connect'} title="Connect" disabled={busy}>{busy ? '…' : '↵'}</button>
-      <p id="key-help" className="muted">Create one in Google AI Studio. It's stored encrypted on this Mac.</p>
-      {error && <p className="error" role="alert">{error}</p>}
-    </form>
   )
 }
