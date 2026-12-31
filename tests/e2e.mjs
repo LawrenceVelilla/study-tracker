@@ -78,6 +78,7 @@ async function withApp(label, data, now, fn, extraEnv = {}) {
     page.setDefaultTimeout(5000)
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
     page.on('pageerror', (e) => errors.push(e.message))
+    await page.waitForLoadState() // reloading during the first load aborts it
     await page.reload() // so errors from the first render are caught too
     const id = (t) => page.getByTestId(t)
     const state = () => page.evaluate(() => window.tracker.getState())
