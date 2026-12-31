@@ -7,6 +7,7 @@ import { createAgent } from './agent'
 import { openDb } from './db'
 import { keyStore } from './gemini'
 import { parsePlan } from './plan'
+import { videoStore } from './videos'
 
 // Before the lock: Electron keeps the lock in userData, so each data folder gets its own.
 const dataDir = process.env.STUDY_TRACKER_DATA
@@ -65,10 +66,11 @@ function start(): void {
   app.on('will-quit', () => db.close())
 
   const key = keyStore(join(app.getPath('userData'), 'gemini-key'))
-  const state = (): AppState => ({ plan, blocks: db.blocks(), problems: db.problems(), ticks: db.ticks(), clockOffsetMs, helperConnected: key.connected() })
+  const videos = videoStore(join(app.getPath('userData'), 'videos'))
+  const state = (): AppState => ({ plan, blocks: db.blocks(), problems: db.problems(), videos: db.videos(), ticks: db.ticks(), clockOffsetMs, helperConnected: key.connected() })
   const now = () => new Date(Date.now() + clockOffsetMs)
   const today = () => localDate(now(), plan.timeZone)
-  const handle = <K extends Exclude<keyof TrackerApi, 'ask'>>(name: K, run: (...args: Parameters<TrackerApi[K]>) => void | Promise<void>) =>
+  const handle = <K extends Exclude<keyof TrackerApi, 'ask' | 'addVideo'>>(name: K, run: (...args: Parameters<TrackerApi[K]>) => void | Promise<void>) =>
     ipcMain.handle(`tracker:${name}`, async (_event, ...args) => {
       await run(...(args as Parameters<TrackerApi[K]>))
       return state()
@@ -78,6 +80,16 @@ function start(): void {
   handle('addProblem', (problem) => db.addProblem(problem, today()))
   handle('deleteProblem', (id) => db.deleteProblem(id))
   handle('setTick', (id, done) => db.setTick(id, done))
+  ipcMain.handle('tracker:addVideo', async (_event, path, details) => {
+    await videos.add(path, (file) => db.addVideo(details, file, today()))
+    return state()
+  })
+  handle('deleteVideo', async (id) => {
+    const video = db.videos().find((v) => v.id === id)
+    if (!video) return
+    await videos.trash(video.file)
+    db.deleteVideo(video.id)
+  })
   handle('connectHelper', (input) => key.save(input))
   const ask = createAgent(key.read)
   ipcMain.handle('tracker:ask', (event, question) =>

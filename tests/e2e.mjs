@@ -1,6 +1,6 @@
 // Run after `npm run build`: node tests/e2e.mjs
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -85,7 +85,7 @@ async function withApp(label, data, now, fn, extraEnv = {}) {
     const status = async (d) => (await state()).blocks.find((b) => b.date === d)?.status ?? 'planned'
     const cell = (d, attr) => id(`cell-${d}`).getAttribute(`data-${attr}`)
     await id('nav-home').waitFor()
-    await fn({ page, id, state, status, cell })
+    await fn({ app, page, id, state, status, cell })
   } catch (e) {
     await check(`${label}: ran to the end`, () => { throw e })
   } finally {
@@ -106,7 +106,7 @@ try {
       assert.equal(await page.evaluate(() => typeof window.require), 'undefined')
       assert.equal(await page.evaluate(() => typeof window.process), 'undefined')
       assert.deepEqual(await page.evaluate(() => Object.keys(window.tracker).sort()),
-        ['addProblem', 'ask', 'connectHelper', 'deleteProblem', 'getState', 'setBlock', 'setTick'])
+        ['addProblem', 'addVideo', 'ask', 'connectHelper', 'deleteProblem', 'deleteVideo', 'getState', 'setBlock', 'setTick'])
     })
     await check('shows the current block and its topics', async () => {
       await id('now-title').waitFor()
@@ -253,6 +253,64 @@ try {
     await check('Friday says free', async () => {
       await id('nav-home').click()
       assert.match(await id('now-title').innerText(), /\bfree\b/i)
+    })
+  })
+
+  const videoData = tempDir()
+  await withApp('videos', videoData, MID_BLOCK, async ({ app, page, id, state }) => {
+    const source = join(tempDir(), 'me solving.webm')
+    // A real two-second recording, made by the browser itself.
+    const recorded = await page.evaluate(async () => {
+      const canvas = document.createElement('canvas'); canvas.width = 320; canvas.height = 180
+      const draw = canvas.getContext('2d'); let n = 0
+      const timer = setInterval(() => { draw.fillStyle = `hsl(${n++ * 9} 60% 60%)`; draw.fillRect(0, 0, 320, 180) }, 40)
+      const recorder = new MediaRecorder(canvas.captureStream(25)); const parts = []
+      recorder.ondataavailable = (e) => parts.push(e.data)
+      recorder.start(); await new Promise((r) => setTimeout(r, 2000))
+      await new Promise((r) => { recorder.onstop = r; recorder.stop() }); clearInterval(timer)
+      return [...new Uint8Array(await new Blob(parts).arrayBuffer())]
+    })
+    writeFileSync(source, Buffer.from(recorded))
+    await check('a video is added with its title, description and tags, and plays', async () => {
+      await id('nav-progress').click()
+      await id('video-file').setInputFiles(source)
+      await id('video-title').fill('LeetCode 3')
+      await id('video-description').fill('Talked through the window')
+      await id('video-tags').fill('sliding window, redo')
+      await id('video-add').click()
+      await id('video-1').waitFor()
+      const [video] = (await state()).videos
+      assert.deepEqual([video.title, video.description, video.tags, video.date], ['LeetCode 3', 'Talked through the window', ['sliding window', 'redo'], WED])
+      assert.deepEqual(readFileSync(join(videoData, 'videos', video.file)), readFileSync(source))
+      const player = id('video-1').locator('video')
+      await player.evaluate((v) => { v.muted = true; return v.play() })
+      await until(() => player.evaluate((v) => v.currentTime > 0.2 && v.videoWidth === 320), true, 'it did not play')
+    })
+    await check('the player can jump to any point, and only reaches the videos folder', async () => {
+      const get = (path, range) => app.evaluate(async ({ net }, [p, r]) => {
+        const res = await net.fetch(`practice://video/${p}`, r ? { headers: { range: r } } : {})
+        return [res.status, res.headers.get('content-range'), (await res.arrayBuffer()).byteLength]
+      }, [path, range])
+      const { file } = (await state()).videos[0]
+      assert.deepEqual(await get(file, 'bytes=100-199'), [206, `bytes 100-199/${recorded.length}`, 100])
+      assert.equal((await get('..%2Fstudy-tracker.db'))[0], 404)
+      assert.equal((await get('study-tracker.db'))[0], 404)
+    })
+    await check('a file that is not a video is refused, leaving nothing behind', async () => {
+      const notes = join(tempDir(), 'notes.txt'); writeFileSync(notes, 'hi')
+      await id('video-file').setInputFiles(notes)
+      await id('video-title').fill('Notes')
+      await id('video-add').click()
+      await page.getByRole('alert').waitFor()
+      assert.equal(readdirSync(join(videoData, 'videos')).length, 1)
+    })
+    await check('deleting sends the copy to the Trash and keeps the original', async () => {
+      // Stand-in for the Trash, so test files never land in the real one.
+      await app.evaluate(({ shell }) => { shell.trashItem = async (p) => process.getBuiltinModule('fs').unlinkSync(p) })
+      await id('video-1').getByRole('button', { name: /Trash/ }).click()
+      await until(async () => (await state()).videos.length, 0)
+      assert.equal(readdirSync(join(videoData, 'videos')).length, 0)
+      assert.ok(readFileSync(source).length)
     })
   })
 

@@ -23,7 +23,8 @@ Edit it and reopen the app. If there's a mistake in the file, the app names it a
 ## Saved progress
 
 Stored only on this Mac: `~/Library/Application Support/Study Tracker/study-tracker.db`.
-To back up, quit the app and copy that folder.
+Practice videos are copied into `videos` in the same folder, so the originals can be moved or deleted.
+To back up, quit the app and copy the whole folder.
 
 ## The helper
 
