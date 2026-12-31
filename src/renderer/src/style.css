@@ -13,7 +13,7 @@
   --line: #d9d6c7;
   --field: #8b8e7b;
   --pink: #b82468;
-  --card: #fffefa;
+  --glass: rgb(255 254 250 / 0.55);
   --dot: #d6d3c3;
   --display: 'Sora', -apple-system, system-ui, sans-serif;
   font: 15px/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
@@ -22,6 +22,14 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: radial-gradient(var(--dot) 1px, transparent 1px) 0 0 / 18px 18px; }
+/* Soft colour behind the dots. Without it, frosted glass has nothing to blur and looks like plain white. */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1;
+  background:
+    radial-gradient(38vw 34vw at 88% 12%, rgb(184 36 104 / 0.17), transparent 70%),
+    radial-gradient(46vw 40vw at 6% 42%, rgb(152 164 109 / 0.42), transparent 70%),
+    radial-gradient(42vw 36vw at 78% 96%, rgb(152 164 109 / 0.32), transparent 70%);
+}
 h1, h2, h3, p, ul, dl, dd, fieldset { margin: 0; padding: 0; border: 0; }
 ul { list-style: none; }
 /* Only weight 600 of Sora is bundled. */
@@ -35,16 +43,20 @@ h3 { font-size: 15px; line-height: 1.4; }
 .error { margin-top: 14px; padding-left: 12px; border-left: 3px solid var(--text); }
 :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
-.titlebar { position: fixed; inset: 0 0 auto; height: 40px; z-index: 5; background: linear-gradient(var(--bg) 55%, transparent); -webkit-app-region: drag; }
+.titlebar { position: fixed; inset: 0 0 auto; height: 40px; z-index: 5; backdrop-filter: blur(14px); mask-image: linear-gradient(#000 55%, transparent); -webkit-app-region: drag; }
 main { max-width: 944px; margin: 0 auto; padding: 56px 32px 128px; animation: fade 160ms ease-out; }
 @keyframes fade { from { opacity: 0; } }
 
 /* Cards. One level only: never put a card in a card. */
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; }
+.card {
+  background: var(--glass); backdrop-filter: blur(18px) saturate(160%); border-radius: 18px; padding: 20px 22px;
+  border: 1px solid rgb(255 255 255 / 0.75);
+  box-shadow: 0 0 0 1px rgb(43 46 34 / 0.07), 0 8px 24px rgb(43 46 34 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.7);
+}
 .card + .card, .card + .stats, .stats + .card { margin-top: 14px; }
 .card > h2:first-child { margin-top: 0; }
-/* Text outside a card gets a plain patch, so no dots run behind the letters. */
-main > :is(h1, h2, p), main > section:not(.card) > h2 { width: fit-content; background: var(--bg); box-shadow: 0 0 0 6px var(--bg); border-radius: 4px; }
+/* Text outside a card gets a blurred patch, so no dots run behind the letters. */
+main > :is(h1, h2, p), main > section:not(.card) > h2 { width: fit-content; margin-left: -6px; padding-inline: 6px; backdrop-filter: blur(6px); border-radius: 6px; }
 
 /* Buttons and fields */
 button, input { font: inherit; color: inherit; }
@@ -210,5 +222,6 @@ h1 + .muted { margin-top: 6px; }
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  nav { background: var(--bg); backdrop-filter: none; }
+  nav, .titlebar { background: var(--bg); backdrop-filter: none; }
+  .card { background: #fffefa; backdrop-filter: none; }
 }
