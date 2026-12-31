@@ -319,6 +319,15 @@ try {
     await withApp('helper', data, MID_BLOCK, async ({ page, id, state, status }) => {
       const ask = async (question) => { await id('helper-input').fill(question); await page.keyboard.press('Enter') }
       const connect = async (key) => { await id('helper-key').fill(key); await id('helper-connect').click() }
+      const nineTenths = async (input, button) => {
+        const [a, b] = [await id(input).boundingBox(), await id(button).boundingBox()]
+        assert.ok(Math.abs(a.width / (a.width + b.width) - 0.9) < 0.01 && a.y === b.y, `${input} is ${a.width} wide, its button ${b.width}`)
+        return a
+      }
+      await check('the key box fills 9/10 of its row, with the note below', async () => {
+        const box = await nineTenths('helper-key', 'helper-connect')
+        assert.ok((await page.locator('#key-help').boundingBox()).y >= box.y + box.height)
+      })
       await check('a wrong key is refused and not saved', async () => {
         await connect('wrong-key-that-is-long-enough')
         await page.getByRole('alert').waitFor()
@@ -328,6 +337,7 @@ try {
       await check('a working key connects, and is encrypted on disk', async () => {
         await connect(KEY)
         await id('helper-input').waitFor()
+        await nineTenths('helper-input', 'helper-ask')
         assert.ok(!readFileSync(join(data, 'gemini-key')).includes(KEY), 'the key is readable on disk')
         assert.ok(!JSON.stringify(await state()).includes(KEY), 'the key reached the window')
       })
