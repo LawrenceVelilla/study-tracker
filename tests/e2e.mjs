@@ -84,7 +84,7 @@ async function fakeProviders() {
 }
 
 async function withApp(label, data, now, fn, extraEnv = {}) {
-  const env = { ...process.env, STUDY_TRACKER_DATA: data, STUDY_TRACKER_NOW: now, STUDY_TRACKER_KEYS: join(data, 'keys/.env'), ...extraEnv } // never the real keys
+  const env = { ...process.env, STUDY_TRACKER_DATA: data, STUDY_TRACKER_NOW: now, STUDY_TRACKER_KEYS: join(data, '.env'), ...extraEnv } // never the real keys
   delete env.ELECTRON_RUN_AS_NODE
   let app
   const errors = []
@@ -338,7 +338,7 @@ try {
   try {
     const data = tempDir()
     await withApp('helper', data, MID_BLOCK, async ({ app, page, id, state, status }) => {
-      const keyFile = join(data, 'keys/.env')
+      const keyFile = join(data, '.env')
       const saveKeys = async (text) => { writeFileSync(keyFile, text); await page.evaluate(() => window.dispatchEvent(new Event('focus'))) }
       const ask = async (question) => { await id('helper-input').fill(question); await page.keyboard.press('Enter') }
       await check('Open key file makes a private file with a line for each provider, and never overwrites it', async () => {

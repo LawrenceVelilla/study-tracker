@@ -30,7 +30,7 @@ To back up, quit the app and copy the whole folder.
 
 The face on Home answers questions about the plan, using a Gemini, OpenAI or Claude model. Everything else works without it. To connect it:
 
-1. On Home, click **Open key file**. It makes `~/.config/study-tracker/.env` and opens it.
+1. On Home, click **Open key file**. It opens `.env` in this folder, and makes it first if needed.
 2. Fill in a key for each provider you want, then save:
    - `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com)
    - `OPENAI_API_KEY` from the [OpenAI dashboard](https://platform.openai.com/api-keys)
@@ -39,7 +39,7 @@ The face on Home answers questions about the plan, using a Gemini, OpenAI or Cla
 
 API use is billed by each provider, separately from chat subscriptions, so set a spending limit there. Google AI Pro includes $10 of Gemini API credit a month (**Claim monthly credits** in AI Studio), but it only applies while a prepaid balance is above $0.
 
-The key file is plain text that only your Mac account can open. It sits outside the project, so it can't be committed. The models in the menu are listed in `src/main/models.ts`.
+The key file is plain text, and git ignores it, so it won't be committed. The models in the menu are listed in `src/main/models.ts`.
 
 - Each question sends the chosen provider the plan, block statuses, recent problems and checkpoint ticks. Reasons for days off and calendar IDs are never sent. Without billing set up on Gemini, Google may use questions to improve its products and have people read them.
 - The conversation is forgotten when the app closes. If you switch models, the new provider gets the last few messages too.
