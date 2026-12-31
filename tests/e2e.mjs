@@ -264,15 +264,16 @@ try {
       const height = async () => (await id('bubble').boundingBox()).height
       const before = await height()
       await until(() => id('helper-agenda').getAttribute('data-typing'), 'false')
-      assert.match(await id('helper-agenda').innerText(), /^Hey Lawrence, welcome back\. .*\nNothing is scheduled today\.\nNext up: Sat, Jan 23 at 10:30 AM/)
+      assert.match(await id('helper-agenda').innerText(), /^Hey Lawrence, welcome back\. .*\nYou're free today\.\nNext up: Sat, Jan 23 at 10:30 AM/)
       await until(async () => (await height()) > before, true, 'the bubble did not grow')
       await id('nav-leetcode').click()
       await id('nav-home').click()
       assert.equal(await id('helper-agenda').getAttribute('data-typing'), 'false', 'it typed the welcome again')
     })
-    await check('Friday says free', async () => {
+    await check('a free day has no Today card', async () => {
       await id('nav-home').click()
-      assert.match(await id('now-title').innerText(), /\bfree\b/i)
+      await id('plan-tree').waitFor()
+      assert.equal(await id('now-title').count(), 0)
     })
   })
 

@@ -22,20 +22,24 @@ function agenda(plan: Plan, blocks: BlockRecord[], now: Date, today: ISODate): s
   const view = nowView(plan, blocks, now)
   const block = blockOn(plan, today)
   const lines = ["Hey Lawrence, welcome back. Here is today's agenda."]
-  if (block && view.kind !== 'finished' && view.date === today) {
-    lines.push(`${block.title}, ${fmtClock(block.coreStart)} to ${fmtClock(block.coreEnd)}.`)
-    const topics = topicsOn(plan, today)
-    const task = taskOn(plan, today)
+  const details = (date: ISODate) => {
+    const topics = topicsOn(plan, date)
+    const task = taskOn(plan, date)
     if (topics.length) lines.push(`Topics: ${topics.join(', ')}.`)
     if (task) lines.push(`Task: ${task}.`)
+  }
+  if (block && view.kind !== 'finished' && view.date === today) {
+    lines.push(`${block.title}, ${fmtClock(block.coreStart)} to ${fmtClock(block.coreEnd)}.`)
+    details(today)
     return lines.join('\n')
   }
   const record = blocks.find((b) => b.date === today)
-  lines.push(!block ? 'Nothing is scheduled today.'
+  lines.push(!block ? "You're free today."
     : isAnswered(record) ? `Today is marked ${answerText(record!)}.`
     : `${block.title} ended at ${fmtClock(block.coreEnd)}. How did it go?`)
   lines.push(view.kind === 'finished' ? 'That was the last block of the plan.'
     : `Next up: ${fmtDay(view.date)} at ${fmtClock(view.block.coreStart)}, ${view.block.title}.`)
+  if (view.kind !== 'finished') details(view.date)
   return lines.join('\n')
 }
 
@@ -86,83 +90,63 @@ export function Home(props: ScreenProps) {
       <Helper helper={helper} agenda={agenda(plan, blocks, now, today)} models={state.helperModels} onState={onState} />
       <Grid {...props} />
 
-      <section className="card now" aria-label="Today">
-        {view.kind === 'finished' && <h1 data-testid="now-title">The plan is finished</h1>}
-
-        {view.kind !== 'finished' && isToday && (
-          <>
-            <p className="muted">
-              {fmtDay(view.date)}, {fmtClock(view.block.coreStart)} – {fmtClock(view.block.coreEnd)}
-              {view.block.breakMinutes > 0 && `, with a ${view.block.breakMinutes} min break`}
-            </p>
-            <h1 data-testid="now-title">{view.block.title}</h1>
-            <p className="time">
-              {view.kind === 'current'
-                ? `${fmtMinutes(minutesBetween(now, view.endsAt))} left`
-                : `Starts in ${fmtMinutes(minutesBetween(now, view.startsAt))}`}
-            </p>
-            <BlockDetails state={state} date={view.date} />
-          </>
-        )}
-
-        {view.kind === 'next' && !isToday && (
-          <>
-            <h1 data-testid="now-title">You're free</h1>
-            <p className="time">
-              Next: {fmtDay(view.date)} at {fmtClock(view.block.coreStart)}
-            </p>
-            <p>{view.block.title}</p>
-            <BlockDetails state={state} date={view.date} />
-          </>
-        )}
-
-        {view.kind !== 'finished' && isToday && (
-          <>
-            <div className="actions">
-              {current && !started && (
-                <button ref={startRef} className="primary" data-testid="btn-start" aria-keyshortcuts="s" disabled={busy}
-                  onClick={() => set(view.date, 'started')}>
-                  Start <kbd aria-hidden>S</kbd>
-                </button>
-              )}
-              {current && (
-                <>
-                  <button ref={doneRef} className={started ? 'primary' : ''} data-testid="btn-done" aria-keyshortcuts="d"
-                    disabled={busy} onClick={() => set(view.date, 'done')}>
-                    Done <kbd aria-hidden>D</kbd>
-                  </button>
-                  <button data-testid="btn-partly" aria-expanded={form === 'partly'} disabled={busy}
-                    onClick={() => setForm(form === 'partly' ? '' : 'partly')}>
-                    Partly done
-                  </button>
-                </>
-              )}
-              <button data-testid="btn-off" aria-expanded={form === 'off'} disabled={busy}
-                onClick={() => setForm(form === 'off' ? '' : 'off')}>
-                Take today off
+      {/* Only when there is something to do today. On other days the helper says what's next. */}
+      {view.kind !== 'finished' && isToday && (
+        <section className="card" aria-label="Today">
+          <p className="muted">
+            {fmtDay(view.date)}, {fmtClock(view.block.coreStart)} – {fmtClock(view.block.coreEnd)}
+            {view.block.breakMinutes > 0 && `, with a ${view.block.breakMinutes} min break`}
+          </p>
+          <h1 data-testid="now-title">{view.block.title}</h1>
+          <p className="time">
+            {view.kind === 'current'
+              ? `${fmtMinutes(minutesBetween(now, view.endsAt))} left`
+              : `Starts in ${fmtMinutes(minutesBetween(now, view.startsAt))}`}
+          </p>
+          <BlockDetails state={state} date={view.date} />
+          <div className="actions">
+            {current && !started && (
+              <button ref={startRef} className="primary" data-testid="btn-start" aria-keyshortcuts="s" disabled={busy}
+                onClick={() => set(view.date, 'started')}>
+                Start <kbd aria-hidden>S</kbd>
               </button>
-            </div>
-            {form === 'partly' && current && (
-              <MinutesForm max={coreMinutes(view.block) - 1} onCancel={() => setForm('')}
-                onSave={(minutesDone) => set(view.date, 'partial', { minutesDone })} />
             )}
-            {form === 'off' && (
-              <form className="inline-form" onSubmit={(e) => {
-                e.preventDefault()
-                const reason = String(new FormData(e.currentTarget).get('reason')).trim()
-                set(view.date, 'off', reason ? { reason } : undefined)
-              }}>
-                <label htmlFor="off-reason">Reason (optional)</label>
-                <input id="off-reason" name="reason" maxLength={80} autoFocus autoComplete="off" />
-                <button type="submit">Save day off</button>
-                <button type="button" className="quiet" onClick={() => setForm('')}>Cancel</button>
-              </form>
+            {current && (
+              <>
+                <button ref={doneRef} className={started ? 'primary' : ''} data-testid="btn-done" aria-keyshortcuts="d"
+                  disabled={busy} onClick={() => set(view.date, 'done')}>
+                  Done <kbd aria-hidden>D</kbd>
+                </button>
+                <button data-testid="btn-partly" aria-expanded={form === 'partly'} disabled={busy}
+                  onClick={() => setForm(form === 'partly' ? '' : 'partly')}>
+                  Partly done
+                </button>
+              </>
             )}
-          </>
-        )}
-
-        {error && <p className="error" role="alert">{error}</p>}
-      </section>
+            <button data-testid="btn-off" aria-expanded={form === 'off'} disabled={busy}
+              onClick={() => setForm(form === 'off' ? '' : 'off')}>
+              Take today off
+            </button>
+          </div>
+          {form === 'partly' && current && (
+            <MinutesForm max={coreMinutes(view.block) - 1} onCancel={() => setForm('')}
+              onSave={(minutesDone) => set(view.date, 'partial', { minutesDone })} />
+          )}
+          {form === 'off' && (
+            <form className="inline-form" onSubmit={(e) => {
+              e.preventDefault()
+              const reason = String(new FormData(e.currentTarget).get('reason')).trim()
+              set(view.date, 'off', reason ? { reason } : undefined)
+            }}>
+              <label htmlFor="off-reason">Reason (optional)</label>
+              <input id="off-reason" name="reason" maxLength={80} autoFocus autoComplete="off" />
+              <button type="submit">Save day off</button>
+              <button type="button" className="quiet" onClick={() => setForm('')}>Cancel</button>
+            </form>
+          )}
+        </section>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
 
       {(isAnswered(todayRecord) || open.length > 0) && (
         <ul className="card quiet-lines" aria-label="Recent blocks">
