@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import seed from '../seed/plan.json'
+import Database from 'better-sqlite3'
 import { openDb } from '../src/main/db'
 import type { Plan } from '../src/shared/types'
 
@@ -108,5 +109,32 @@ describe('invalid input is rejected with nothing written', () => {
     expect(snap()).toEqual(before)
     reopen()
     expect(snap()).toEqual(before)
+  })
+})
+
+describe('videos', () => {
+  const details = { title: ' LeetCode 3 ', description: 'Slow start', tags: ['sliding window', ' redo ', 'redo', ''] }
+  it('adds, tidies and deletes', () => {
+    db.addVideo(details, 'a.mp4', D)
+    expect(db.videos()).toEqual([{ id: 1, date: D, title: 'LeetCode 3', description: 'Slow start', tags: ['sliding window', 'redo'], file: 'a.mp4' }])
+    db.deleteVideo(1)
+    expect(db.videos()).toEqual([])
+  })
+  it('needs a title and at most 10 tags', () => {
+    expect(() => db.addVideo({ ...details, title: ' ' }, 'a.mp4', D)).toThrow('title')
+    expect(() => db.addVideo({ ...details, tags: [...'abcdefghijk'] }, 'a.mp4', D)).toThrow('10 tags')
+  })
+  it('upgrades saved progress from before videos, keeping everything', () => {
+    db.setBlock(D, 'done')
+    db.addProblem({ name: 'Two Sum', topic: 'Arrays', result: 'alone' }, D)
+    const before = snap()
+    db.close()
+    const old = new Database(join(dir, 'test.db'))
+    old.exec('DROP TABLE videos; PRAGMA user_version = 1;')
+    old.close()
+    db = open()
+    expect(snap()).toEqual(before)
+    db.addVideo(details, 'a.mp4', D)
+    expect(db.videos()).toHaveLength(1)
   })
 })

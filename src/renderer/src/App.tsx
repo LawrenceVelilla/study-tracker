@@ -3,13 +3,14 @@ import { flushSync } from 'react-dom'
 import { localDate } from '../../shared/schedule'
 import type { AppState } from '../../shared/types'
 import { Companies } from './Companies'
+import { useHelper } from './Helper'
+import { Home } from './Home'
 import { LeetCode } from './LeetCode'
 import { errorText, isShortcut } from './lib'
 import { Progress } from './Progress'
-import { Today } from './Today'
 
 const TABS = [
-  { id: 'today', label: 'Today', Screen: Today },
+  { id: 'home', label: 'Home', Screen: Home },
   { id: 'leetcode', label: 'LeetCode', Screen: LeetCode },
   { id: 'progress', label: 'Progress', Screen: Progress },
   { id: 'companies', label: 'Companies', Screen: Companies }
@@ -19,6 +20,7 @@ export function App() {
   const [state, setState] = useState<AppState | null>(null)
   const [error, setError] = useState('')
   const [index, setIndex] = useState(0)
+  const helper = useHelper()
   const [clock, setClock] = useState(Date.now)
 
   useEffect(() => {
@@ -51,7 +53,7 @@ export function App() {
       <div className="titlebar" />
       <main key={id}>
         {error && <p role="alert">Your saved data could not be opened. {error}</p>}
-        {state && <Screen state={state} now={now} today={localDate(now, state.plan.timeZone)} onState={setState} />}
+        {state && <Screen state={state} now={now} today={localDate(now, state.plan.timeZone)} helper={helper} onState={setState} />}
       </main>
       <nav aria-label="Screens">
         <span className="nav-highlight" style={{ transform: `translateX(${index * 100}%)` }} />

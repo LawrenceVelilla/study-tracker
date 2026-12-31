@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3'
 import { blockOn, coreMinutes } from '../shared/schedule'
-import type { BlockRecord, BlockStatus, ISODate, Plan, Problem, ProblemResult } from '../shared/types'
+import type { BlockRecord, BlockStatus, ISODate, Plan, Problem, ProblemResult, Video } from '../shared/types'
 import { isRealDate } from './plan'
 
 const SCHEMA = `
@@ -22,6 +22,17 @@ const SCHEMA = `
   CREATE TABLE ticks (id TEXT PRIMARY KEY) STRICT;
   PRAGMA user_version = 1;
 `
+const ADD_VIDEOS = `
+  CREATE TABLE videos (
+    id INTEGER PRIMARY KEY,
+    date TEXT NOT NULL CHECK (length(date) = 10),
+    title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
+    description TEXT NOT NULL CHECK (length(description) <= 2000),
+    tags TEXT NOT NULL CHECK (json_valid(tags)),
+    file TEXT NOT NULL UNIQUE
+  ) STRICT;
+  PRAGMA user_version = 2;
+`
 
 const STATUSES: unknown[] = ['planned', 'started', 'done', 'partial', 'missed', 'off']
 const RESULTS: unknown[] = ['alone', 'help', 'missed']
@@ -37,9 +48,12 @@ export function openDb(path: string, plan: Plan) {
   const db = new Database(path)
   try {
     const version = db.pragma('user_version', { simple: true }) as number
-    if (version > 1) throw new Error('This data was saved by a newer version of Study Tracker.')
+    if (version > 2) throw new Error('This data was saved by a newer version of Study Tracker.')
     db.pragma('journal_mode = WAL')
-    if (version === 0) db.transaction(() => db.exec(SCHEMA))()
+    db.transaction(() => {
+      if (version < 1) db.exec(SCHEMA)
+      if (version < 2) db.exec(ADD_VIDEOS)
+    })()
   } catch (error) {
     db.close()
     throw error
@@ -50,6 +64,7 @@ export function openDb(path: string, plan: Plan) {
   )
   const selectProblems = db.prepare<[], Problem>('SELECT id, date, name, topic, result FROM problems ORDER BY id')
   const selectTicks = db.prepare<[], string>('SELECT id FROM ticks ORDER BY id').pluck()
+  const selectVideos = db.prepare<[], Omit<Video, 'tags'> & { tags: string }>('SELECT * FROM videos ORDER BY id')
   const saveBlock = db.prepare(`
     INSERT INTO blocks (date, status, minutes_done, reason, started_at, updated_at)
     VALUES (@date, @status, @minutes, @reason, CASE @status WHEN 'started' THEN datetime('now') END, datetime('now'))
@@ -62,6 +77,7 @@ export function openDb(path: string, plan: Plan) {
     blocks: () => selectBlocks.all(),
     problems: () => selectProblems.all(),
     ticks: () => selectTicks.all(),
+    videos: (): Video[] => selectVideos.all().map((v) => ({ ...v, tags: JSON.parse(v.tags) })),
     close: () => {
       db.close()
     },
@@ -100,6 +116,21 @@ export function openDb(path: string, plan: Plan) {
     deleteProblem(id: number): void {
       if (!Number.isSafeInteger(id)) throw new Error('That is not a valid problem.')
       db.prepare('DELETE FROM problems WHERE id = ?').run(id)
+    },
+
+    addVideo(v: { title: string; description: string; tags: string[] }, file: string, date: ISODate): void {
+      const title = text(v?.title, 'The title', 200)
+      if (!title) throw new Error('Enter a title.')
+      const description = text(v.description, 'The description', 2000)
+      if (!Array.isArray(v.tags)) throw new Error('Tags must be a list.')
+      const tags = [...new Set(v.tags.map((t) => text(t, 'A tag', 40)).filter(Boolean))]
+      if (tags.length > 10) throw new Error('A video can have up to 10 tags.')
+      db.prepare('INSERT INTO videos (date, title, description, tags, file) VALUES (?, ?, ?, ?, ?)')
+        .run(date, title, description, JSON.stringify(tags), file)
+    },
+
+    deleteVideo(id: number): void {
+      db.prepare('DELETE FROM videos WHERE id = ?').run(id)
     },
 
     setTick(id: string, done: boolean): void {
