@@ -101,7 +101,7 @@ export function Helper({ helper, agenda, connected, onState }: {
               maxLength={1000} autoComplete="off"
               onFocus={() => { setFocused(true); if (!busy) visi.listen() }}
               onBlur={() => { setFocused(false); if (visi.state.activity === 'listening') visi.idle() }} />
-            <button type="submit" data-testid="helper-ask" disabled={busy}>Ask</button>
+            <button type="submit" data-testid="helper-ask" aria-label="Ask" title="Ask" disabled={busy}>↵</button>
           </form>
         )}
       </div>
@@ -165,7 +165,7 @@ function Connect({ onState, onDone }: { onState: (s: AppState) => void; onDone: 
     }}>
       <input name="key" type="password" data-testid="helper-key" aria-label="Gemini API key" aria-describedby="key-help"
         placeholder="Paste a Gemini API key to ask questions" required autoComplete="off" />
-      <button type="submit" data-testid="helper-connect" disabled={busy}>{busy ? 'Checking' : 'Connect'}</button>
+      <button type="submit" data-testid="helper-connect" aria-label={busy ? 'Checking the key' : 'Connect'} title="Connect" disabled={busy}>{busy ? '…' : '↵'}</button>
       <p id="key-help" className="muted">Create one in Google AI Studio. It's stored encrypted on this Mac.</p>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
