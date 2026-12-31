@@ -60,7 +60,7 @@ export function Today({ state, now, today, helper, onState }: ScreenProps) {
   return (
     <>
       <section className="card now" aria-label="Now">
-        <Helper helper={helper}>
+        <Helper helper={helper} connected={state.helperConnected} onState={onState}>
           {view.kind === 'finished' && <h1 data-testid="now-title">The plan is finished</h1>}
 
           {view.kind !== 'finished' && isToday && (

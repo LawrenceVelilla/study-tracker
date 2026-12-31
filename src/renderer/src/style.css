@@ -117,8 +117,9 @@ nav button[aria-current] { color: #fff; background: none; }
 .dots i:nth-child(2) { animation-delay: 140ms; }
 .dots i:nth-child(3) { animation-delay: 280ms; }
 @keyframes bounce { 0%, 60%, 100% { transform: none; opacity: 0.55; } 30% { transform: translateY(-8px); opacity: 1; } }
-.ask { grid-column: 1 / -1; display: flex; gap: 10px; }
+.ask { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; }
 .ask input { flex: 1; min-width: 0; }
+.ask p { flex-basis: 100%; margin-top: 0; font-size: 13px; }
 .ask button { min-width: 64px; }
 .now-line { margin-top: 18px; }
 .now-line + .actions { margin-top: 8px; }

@@ -1,11 +1,10 @@
-import Anthropic from '@anthropic-ai/sdk'
 import {
   addDays, blockOn, coreMinutes, isoWeekday, leetcodeTotal, localDate, mondayOf, nextCheckpoint, nextTarget, periodOn,
   taskOn, topicsOn, weekCore,
 } from '../shared/schedule'
 import type { AppState, Plan } from '../shared/types'
+import { streamAnswer, type Turn } from './gemini'
 
-const MODEL = 'claude-opus-5-6'
 const HISTORY = 10 // messages, so five questions and answers
 
 const instructions = (plan: Plan) => `You are the helper inside Study Tracker, a small personal app for an internship study plan. You appear as a friendly face with a speech bubble.
@@ -56,47 +55,17 @@ export function describeNow(state: AppState, now: Date): string {
   ].filter(Boolean).join('\n')
 }
 
-function readable(error: unknown): Error {
-  if (error instanceof Anthropic.CredentialsError || error instanceof Anthropic.AuthenticationError) {
-    return new Error("I'm not connected to Claude yet. The README has the two steps under “The helper”.")
-  }
-  if (error instanceof Anthropic.RateLimitError) return new Error('Claude is busy right now. Try again in a minute.')
-  if (error instanceof Anthropic.APIConnectionError) return new Error("I can't reach Claude. Check your internet connection.")
-  if (error instanceof Anthropic.APIError) return new Error(`Claude could not answer: ${error.message}`)
-  return error instanceof Error ? error : new Error(String(error))
-}
-
-/** Keeps the conversation until the app closes. Only text is kept, so nothing needs replaying exactly. */
-export function createAgent() {
-  const history: Anthropic.Beta.BetaMessageParam[] = []
+/** Keeps the conversation until the app closes. */
+export function createAgent(readKey: () => Promise<string>) {
+  const history: Turn[] = []
 
   return async function ask(question: unknown, state: AppState, now: Date, onText: (text: string) => void): Promise<void> {
     if (typeof question !== 'string' || !question.trim() || question.length > 1000) {
       throw new Error('Ask a question of up to 1,000 characters.')
     }
-    const user = { role: 'user' as const, content: question.trim() }
-    try {
-      // Reads ANTHROPIC_API_KEY or an `ant auth login` sign-in. Made per question, so signing in needs no restart.
-      const client = new Anthropic({ timeout: 60_000, maxRetries: 1 })
-      const stream = client.beta.messages.stream({
-        model: MODEL,
-        max_tokens: 16000,
-        output_config: { effort: 'low' },
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
-        system: [
-          { type: 'text', text: instructions(state.plan), cache_control: { type: 'ephemeral' } },
-          { type: 'text', text: describeNow(state, now) },
-        ],
-        messages: [...history.slice(-HISTORY), user],
-      })
-      stream.on('text', onText)
-      const reply = await stream.finalMessage()
-      const text = reply.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('')
-      if (reply.stop_reason === 'refusal' || !text.trim()) throw new Error("I couldn't answer that one. Try asking it another way.")
-      history.push(user, { role: 'assistant', content: text })
-    } catch (error) {
-      throw readable(error)
-    }
+    const user: Turn = { role: 'user', parts: [{ text: question.trim() }] }
+    const system = `${instructions(state.plan)}\n\nThe current state:\n${describeNow(state, now)}`
+    const text = await streamAnswer(await readKey(), system, [...history.slice(-HISTORY), user], onText)
+    history.push(user, { role: 'model', parts: [{ text }] })
   }
 }

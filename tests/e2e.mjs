@@ -35,30 +35,32 @@ async function until(read, want, what) {
   assert.equal(got, want, what)
 }
 
-/** Stands in for Claude: records each request, waits, then streams the reply in uneven pieces. */
+/** Stands in for Gemini: checks the key, records each question, waits, then streams the reply in uneven pieces. */
 const REPLY = 'Sliding window first. Then log two problems before 9:30.'
-async function fakeClaude() {
+const KEY = 'test-key-that-is-long-enough'
+async function fakeGemini() {
   const requests = []
   const server = createServer(async (req, res) => {
     let body = ''
     for await (const chunk of req) body += chunk
+    if (req.headers['x-goog-api-key'] !== KEY) {
+      res.writeHead(400, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({ error: { code: 400, message: 'API key not valid.', details: [{ reason: 'API_KEY_INVALID' }] } }))
+    }
+    if (req.method === 'GET') return res.end('{}')
     requests.push(JSON.parse(body))
     const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-    const send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`)
+    const send = (candidate) => res.write(`data: ${JSON.stringify({ candidates: [candidate] })}\r\n\r\n`)
     await wait(700)
     res.writeHead(200, { 'content-type': 'text/event-stream' })
-    send('message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-6', content: [],
-      stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } })
-    send('content_block_start', { index: 0, content_block: { type: 'text', text: '' } })
-    for (const text of REPLY.match(/.{1,9}/g)) { send('content_block_delta', { index: 0, delta: { type: 'text_delta', text } }); await wait(60) }
-    send('content_block_stop', { index: 0 })
-    send('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 20 } })
-    send('message_stop', {})
+    if (body.includes('Cut this off')) { send({ content: { role: 'model', parts: [{ text: 'Half an ' }] } }); return res.end() }
+    send({ content: { role: 'model', parts: [{ text: 'private thinking', thought: true }] } })
+    for (const text of REPLY.match(/.{1,9}/g)) { send({ content: { role: 'model', parts: [{ text }] } }); await wait(60) }
+    send({ content: { role: 'model', parts: [{ text: '' }] }, finishReason: 'STOP' })
     res.end()
   })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
-  const env = { ANTHROPIC_BASE_URL: `http://127.0.0.1:${server.address().port}`, ANTHROPIC_API_KEY: 'test' }
-  return { requests, env, close: () => server.close() }
+  return { requests, env: { STUDY_TRACKER_GEMINI_URL: `http://127.0.0.1:${server.address().port}` }, close: () => server.close() }
 }
 
 async function withApp(label, data, now, fn, extraEnv = {}) {
@@ -68,7 +70,7 @@ async function withApp(label, data, now, fn, extraEnv = {}) {
   const errors = []
   await check(`${label}: launches`, async () => {
     // Chromium's own files go to a second temp folder, never the real userData.
-    app = await _electron.launch({ executablePath, args: [root, `--user-data-dir=${tempDir()}`], env, timeout: 30000 })
+    app = await _electron.launch({ executablePath, args: [root, `--user-data-dir=${tempDir()}`, '--use-mock-keychain'], env, timeout: 30000 })
   })
   if (!app) return
   try {
@@ -103,7 +105,7 @@ try {
       assert.equal(await page.evaluate(() => typeof window.require), 'undefined')
       assert.equal(await page.evaluate(() => typeof window.process), 'undefined')
       assert.deepEqual(await page.evaluate(() => Object.keys(window.tracker).sort()),
-        ['addProblem', 'ask', 'deleteProblem', 'getState', 'setBlock', 'setTick'])
+        ['addProblem', 'ask', 'connectHelper', 'deleteProblem', 'getState', 'setBlock', 'setTick'])
     })
     await check('shows the current block and its topics', async () => {
       await id('now-title').waitFor()
@@ -243,10 +245,24 @@ try {
     })
   })
 
-  const claude = await fakeClaude()
+  const gemini = await fakeGemini()
   try {
-    await withApp('helper', tempDir(), MID_BLOCK, async ({ page, id, status }) => {
+    const data = tempDir()
+    await withApp('helper', data, MID_BLOCK, async ({ page, id, state, status }) => {
       const ask = async (question) => { await id('helper-input').fill(question); await page.keyboard.press('Enter') }
+      const connect = async (key) => { await id('helper-key').fill(key); await id('helper-connect').click() }
+      await check('a wrong key is refused and not saved', async () => {
+        await connect('wrong-key-that-is-long-enough')
+        await page.getByRole('alert').waitFor()
+        assert.match(await page.getByRole('alert').innerText(), /didn't accept the key/)
+        assert.equal((await state()).helperConnected, false)
+      })
+      await check('a working key connects, and is encrypted on disk', async () => {
+        await connect(KEY)
+        await id('helper-input').waitFor()
+        assert.ok(!readFileSync(join(data, 'gemini-key')).includes(KEY), 'the key is readable on disk')
+        assert.ok(!JSON.stringify(await state()).includes(KEY), 'the key reached the window')
+      })
       await check('the helper thinks, then writes its answer word by word', async () => {
         await page.evaluate((d) => window.tracker.setBlock(d, 'off', { reason: 'private reason' }), '2027-01-19')
         await ask('What should I focus on today?')
@@ -255,8 +271,8 @@ try {
         assert.ok((await id('helper-reply').innerText()).length < REPLY.length, 'the whole answer appeared at once')
         await until(() => id('helper-reply').innerText(), REPLY)
       })
-      await check('Claude gets the plan and today, but no calendar IDs or day-off reasons', async () => {
-        const sent = JSON.stringify(claude.requests[0])
+      await check('Gemini gets the plan and today, but no calendar IDs or day-off reasons', async () => {
+        const sent = JSON.stringify(gemini.requests[0])
         assert.match(sent, /2027-01-20 Wed \(today\)/)
         assert.ok(!sent.includes(plan.schedule[0].seriesId) && !sent.includes('private reason'))
       })
@@ -265,8 +281,9 @@ try {
         await id('nav-today').click()
         assert.equal(await id('helper-reply').innerText(), REPLY)
         await ask('And after that?')
-        await until(async () => claude.requests.length, 2)
-        assert.deepEqual(claude.requests[1].messages.map((m) => m.content), ['What should I focus on today?', REPLY, 'And after that?'])
+        await until(async () => gemini.requests.length, 2)
+        assert.deepEqual(gemini.requests[1].contents.map((c) => [c.role, c.parts[0].text]),
+          [['user', 'What should I focus on today?'], ['model', REPLY], ['user', 'And after that?']])
       })
       await check('Back to today returns to the block, and Start works while an answer shows', async () => {
         await id('helper-back').waitFor()
@@ -275,18 +292,16 @@ try {
         await id('helper-back').click()
         assert.match(await id('now-title').innerText(), /LeetCode/i)
       })
-    }, claude.env)
-  } finally { claude.close() }
-
-  // A home folder with no sign-in, so this never finds a real one.
-  await withApp('helper, not connected', tempDir(), MID_BLOCK, async ({ page, id }) => {
-    await check('the helper says how to connect it', async () => {
-      await id('helper-input').fill('Hello')
-      await page.keyboard.press('Enter')
-      await page.getByRole('alert').waitFor()
-      assert.match(await id('bubble').innerText(), /not connected to Claude/)
-    })
-  }, { HOME: tempDir(), ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_PROFILE: '' })
+    }, gemini.env)
+    await withApp('helper restart', data, MID_BLOCK, async ({ page, id }) => {
+      await check('the key still works after a restart, and a cut-off answer says so', async () => {
+        await id('helper-input').fill('Cut this off')
+        await page.keyboard.press('Enter')
+        await page.getByRole('alert').waitFor()
+        assert.match(await id('bubble').innerText(), /cut off/)
+      })
+    }, gemini.env)
+  } finally { gemini.close() }
 } finally {
   for (const d of temps) rmSync(d, { recursive: true, force: true, maxRetries: 3 })
 }

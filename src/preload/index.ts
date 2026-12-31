@@ -16,6 +16,7 @@ const tracker: TrackerApi = {
   addProblem: (p) => call('addProblem', p),
   deleteProblem: (id) => call('deleteProblem', id),
   setTick: (id, done) => call('setTick', id, done),
+  connectHelper: (key) => call('connectHelper', key),
   ask: async (question, onText) => {
     const listener = (_event: unknown, text: string) => onText(text)
     ipcRenderer.on('tracker:ask-text', listener)

@@ -5,6 +5,7 @@ import { localDate } from '../shared/schedule'
 import type { AppState, TrackerApi } from '../shared/types'
 import { createAgent } from './agent'
 import { openDb } from './db'
+import { keyStore } from './gemini'
 import { parsePlan } from './plan'
 
 // Before the lock: Electron keeps the lock in userData, so each data folder gets its own.
@@ -63,12 +64,13 @@ function start(): void {
   }
   app.on('will-quit', () => db.close())
 
-  const state = (): AppState => ({ plan, blocks: db.blocks(), problems: db.problems(), ticks: db.ticks(), clockOffsetMs })
+  const key = keyStore(join(app.getPath('userData'), 'gemini-key'))
+  const state = (): AppState => ({ plan, blocks: db.blocks(), problems: db.problems(), ticks: db.ticks(), clockOffsetMs, helperConnected: key.connected() })
   const now = () => new Date(Date.now() + clockOffsetMs)
   const today = () => localDate(now(), plan.timeZone)
-  const handle = <K extends Exclude<keyof TrackerApi, 'ask'>>(name: K, run: (...args: Parameters<TrackerApi[K]>) => void) =>
-    ipcMain.handle(`tracker:${name}`, (_event, ...args) => {
-      run(...(args as Parameters<TrackerApi[K]>))
+  const handle = <K extends Exclude<keyof TrackerApi, 'ask'>>(name: K, run: (...args: Parameters<TrackerApi[K]>) => void | Promise<void>) =>
+    ipcMain.handle(`tracker:${name}`, async (_event, ...args) => {
+      await run(...(args as Parameters<TrackerApi[K]>))
       return state()
     })
   handle('getState', () => {})
@@ -76,7 +78,8 @@ function start(): void {
   handle('addProblem', (problem) => db.addProblem(problem, today()))
   handle('deleteProblem', (id) => db.deleteProblem(id))
   handle('setTick', (id, done) => db.setTick(id, done))
-  const ask = createAgent()
+  handle('connectHelper', (input) => key.save(input))
+  const ask = createAgent(key.read)
   ipcMain.handle('tracker:ask', (event, question) =>
     ask(question, state(), now(), (text) => {
       if (!event.sender.isDestroyed()) event.sender.send('tracker:ask-text', text)

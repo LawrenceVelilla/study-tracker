@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createVisi, Visi } from 'visi-react'
-import { errorText } from './lib'
+import type { AppState } from '../../shared/types'
+import { errorText, useAct } from './lib'
 import { voice } from './voice'
 
 interface Chat { id: number; text: string; status: 'thinking' | 'writing' | 'done' | 'error' }
@@ -62,10 +63,16 @@ export function useHelper() {
 }
 
 /** The face, its speech bubble and the question box. `children` is what it says before anyone asks anything. */
-export function Helper({ helper, children }: { helper: HelperStore; children: ReactNode }) {
+export function Helper({ helper, connected, onState, children }: {
+  helper: HelperStore
+  connected: boolean
+  onState: (s: AppState) => void
+  children: ReactNode
+}) {
   const { visi, chat, busy, ask, close, onShown } = helper
   const input = useRef<HTMLInputElement>(null)
   const [focused, setFocused] = useState(false)
+  const [changing, setChanging] = useState(false)
 
   return (
     <div className="helper">
@@ -73,8 +80,9 @@ export function Helper({ helper, children }: { helper: HelperStore; children: Re
       <div className="bubble" data-testid="bubble">
         {chat ? <Reply key={chat.id} chat={chat} onShown={onShown} /> : <div className="lines">{children}</div>}
         {chat && !busy && <button className="quiet back" data-testid="helper-back" onClick={close}>Back to today</button>}
+        {chat?.status === 'error' && !changing && <button className="quiet back" onClick={() => setChanging(true)}>Change key</button>}
       </div>
-      <form className="ask" onSubmit={(e) => {
+      {!connected || changing ? <Connect onState={onState} onDone={() => { setChanging(false); close() }} /> : <form className="ask" onSubmit={(e) => {
         e.preventDefault()
         const question = input.current!.value.trim()
         if (!question || busy) return
@@ -86,8 +94,25 @@ export function Helper({ helper, children }: { helper: HelperStore; children: Re
           onFocus={() => { setFocused(true); if (!busy) visi.listen() }}
           onBlur={() => { setFocused(false); if (visi.state.activity === 'listening') visi.idle() }} />
         <button type="submit" data-testid="helper-ask" disabled={busy}>Ask</button>
-      </form>
+      </form>}
     </div>
+  )
+}
+
+function Connect({ onState, onDone }: { onState: (s: AppState) => void; onDone: () => void }) {
+  const { act, error, busy } = useAct(onState)
+  return (
+    <form className="ask" onSubmit={async (e) => {
+      e.preventDefault()
+      const key = String(new FormData(e.currentTarget).get('key'))
+      if (await act(() => window.tracker.connectHelper(key))) onDone()
+    }}>
+      <input name="key" type="password" data-testid="helper-key" aria-label="Gemini API key" aria-describedby="key-help"
+        placeholder="Paste a Gemini API key to ask questions" required autoComplete="off" />
+      <button type="submit" data-testid="helper-connect" disabled={busy}>{busy ? 'Checking' : 'Connect'}</button>
+      <p id="key-help" className="muted">Create one in Google AI Studio. It's stored encrypted on this Mac.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+    </form>
   )
 }
 
