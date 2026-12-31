@@ -27,11 +27,11 @@ To back up, quit the app and copy that folder.
 
 ## The helper
 
-The face on Today answers questions about the plan, using Gemini 3.5 Flash-Lite. Everything else works without it. To connect it:
+The face on Home answers questions about the plan, using Gemini 3.5 Flash-Lite. Everything else works without it. To connect it:
 
 1. In [Google AI Studio](https://aistudio.google.com), create a project and API key just for this app.
 2. Set up billing. Google AI Pro includes $10 of API credit a month (**Claim monthly credits**), but it only applies while a prepaid balance, usually $5 or more, is above $0. Leave auto-reload off and set a monthly spend cap.
-3. Paste the key into the box on Today.
+3. Paste the key into the box on Home.
 
 The key is encrypted with the Mac's Keychain and saved as `gemini-key` next to the saved progress. To disconnect, quit the app and delete that file.
 

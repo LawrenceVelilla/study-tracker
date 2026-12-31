@@ -4,13 +4,13 @@ import { localDate } from '../../shared/schedule'
 import type { AppState } from '../../shared/types'
 import { Companies } from './Companies'
 import { useHelper } from './Helper'
+import { Home } from './Home'
 import { LeetCode } from './LeetCode'
 import { errorText, isShortcut } from './lib'
 import { Progress } from './Progress'
-import { Today } from './Today'
 
 const TABS = [
-  { id: 'today', label: 'Today', Screen: Today },
+  { id: 'home', label: 'Home', Screen: Home },
   { id: 'leetcode', label: 'LeetCode', Screen: LeetCode },
   { id: 'progress', label: 'Progress', Screen: Progress },
   { id: 'companies', label: 'Companies', Screen: Companies }

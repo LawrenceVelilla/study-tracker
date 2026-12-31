@@ -19,7 +19,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 function openWindow(): void {
   const win = new BrowserWindow({
-    width: 1000, height: 760, minWidth: 720, minHeight: 600,
+    width: 1040, height: 900, minWidth: 720, minHeight: 600,
     titleBarStyle: 'hiddenInset',
     backgroundColor: '#F6F4EC',
     webPreferences: {

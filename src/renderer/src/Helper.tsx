@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createVisi, Visi } from 'visi-react'
 import type { AppState } from '../../shared/types'
 import { errorText, useAct } from './lib'
@@ -21,6 +21,7 @@ const colours = {
 export function useHelper() {
   const [visi] = useState(() => createVisi({ figure: 'sprout', restingMood: 'warm', colours }))
   const [chat, setChat] = useState<Chat | null>(null)
+  const greeted = useRef(false) // the welcome is typed once, not on every visit to Home
   const busy = chat?.status === 'thinking' || chat?.status === 'writing'
 
   function settle() {
@@ -29,6 +30,7 @@ export function useHelper() {
   }
 
   async function ask(question: string) {
+    greeted.current = true
     voice?.stop()
     setChat((c) => ({ id: (c?.id ?? 0) + 1, text: '', status: 'thinking' }))
     visi.feel('curious')
@@ -59,43 +61,97 @@ export function useHelper() {
     settle()
   }
 
-  return { visi, chat, busy, ask, close, onShown: () => { if (!voice) settle() } }
+  return { visi, chat, busy, greeted, ask, close, onShown: () => { if (!voice) settle() } }
 }
 
-/** The face, its speech bubble and the question box. `children` is what it says before anyone asks anything. */
-export function Helper({ helper, connected, onState, children }: {
+/** The face, its speech bubble and the question box. It opens with `agenda`. */
+export function Helper({ helper, agenda, connected, onState }: {
   helper: HelperStore
+  agenda: string
   connected: boolean
   onState: (s: AppState) => void
-  children: ReactNode
 }) {
-  const { visi, chat, busy, ask, close, onShown } = helper
+  const { visi, chat, busy, greeted, ask, close, onShown } = helper
   const input = useRef<HTMLInputElement>(null)
   const [focused, setFocused] = useState(false)
   const [changing, setChanging] = useState(false)
 
   return (
-    <div className="helper">
+    <section className="helper" aria-label="Your helper">
       <div className="face"><Visi visi={visi} target={focused && !busy ? input : null} label="Your helper" /></div>
-      <div className="bubble" data-testid="bubble">
-        {chat ? <Reply key={chat.id} chat={chat} onShown={onShown} /> : <div className="lines">{children}</div>}
-        {chat && !busy && <button className="quiet back" data-testid="helper-back" onClick={close}>Back to today</button>}
-        {chat?.status === 'error' && !changing && <button className="quiet back" onClick={() => setChanging(true)}>Change key</button>}
+      <div className="talk">
+        <Bubble>
+          {!chat && <Typed key="agenda" id="helper-agenda" text={agenda} done instant={greeted.current} onShown={() => { greeted.current = true }} />}
+          {chat?.status === 'error' && <p role="alert">{chat.text}</p>}
+          {chat && chat.status !== 'error' && (chat.text
+            ? <Typed key={chat.id} id="helper-reply" text={chat.text} done={chat.status === 'done'} instant={chat.status === 'done'} onShown={onShown} />
+            : <div className="dots" data-testid="helper-dots" role="status" aria-label="Thinking"><i /><i /><i /></div>)}
+          {chat && !busy && <button className="quiet back" data-testid="helper-back" onClick={close}>Back to agenda</button>}
+          {chat?.status === 'error' && !changing && <button className="quiet back" onClick={() => setChanging(true)}>Change key</button>}
+        </Bubble>
+        {!connected || changing ? <Connect onState={onState} onDone={() => { setChanging(false); close() }} /> : (
+          <form className="ask" onSubmit={(e) => {
+            e.preventDefault()
+            const question = input.current!.value.trim()
+            if (!question || busy) return
+            input.current!.value = ''
+            void ask(question)
+          }}>
+            <input ref={input} data-testid="helper-input" aria-label="Ask your helper" placeholder="What should I focus on today?"
+              maxLength={1000} autoComplete="off"
+              onFocus={() => { setFocused(true); if (!busy) visi.listen() }}
+              onBlur={() => { setFocused(false); if (visi.state.activity === 'listening') visi.idle() }} />
+            <button type="submit" data-testid="helper-ask" disabled={busy}>Ask</button>
+          </form>
+        )}
       </div>
-      {!connected || changing ? <Connect onState={onState} onDone={() => { setChanging(false); close() }} /> : <form className="ask" onSubmit={(e) => {
-        e.preventDefault()
-        const question = input.current!.value.trim()
-        if (!question || busy) return
-        input.current!.value = ''
-        void ask(question)
-      }}>
-        <input ref={input} data-testid="helper-input" aria-label="Ask your helper" placeholder="What should I focus on today?"
-          maxLength={1000} autoComplete="off"
-          onFocus={() => { setFocused(true); if (!busy) visi.listen() }}
-          onBlur={() => { setFocused(false); if (visi.state.activity === 'listening') visi.idle() }} />
-        <button type="submit" data-testid="helper-ask" disabled={busy}>Ask</button>
-      </form>}
+    </section>
+  )
+}
+
+/** Grows with its text: the width follows the words, and each new line eases the height open. */
+function Bubble({ children }: { children: ReactNode }) {
+  const content = useRef<HTMLDivElement>(null)
+  const [height, setHeight] = useState<number>()
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(() => setHeight(content.current!.offsetHeight))
+    observer.observe(content.current!)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div className="bubble" data-testid="bubble">
+      <div className="grow" style={{ height }}><div ref={content}>{children}</div></div>
     </div>
+  )
+}
+
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * Types text out one character at a time, faster when a lot is waiting. Screen readers get it whole, once.
+ * `instant` is read on the first render only: true shows what is already there.
+ */
+function Typed({ id, text, done, instant, onShown }: { id: string; text: string; done: boolean; instant: boolean; onShown: () => void }) {
+  const [skip] = useState(() => instant || still())
+  const [shown, setShown] = useState(0)
+  const latest = useRef(text.length)
+  latest.current = text.length
+  const typing = !skip && shown < text.length
+
+  useEffect(() => {
+    if (!typing) {
+      if (done) onShown()
+      return
+    }
+    const timer = setInterval(() => setShown((n) => Math.min(latest.current, n + Math.ceil((latest.current - n) / 90))), 18)
+    return () => clearInterval(timer)
+  }, [typing, done])
+
+  return (
+    <>
+      <p className="sr" role="status">{done ? text : ''}</p>
+      <p className="typed" data-testid={id} data-typing={typing || !done} aria-hidden>{skip ? text : text.slice(0, shown)}</p>
+    </>
   )
 }
 
@@ -113,35 +169,5 @@ function Connect({ onState, onDone }: { onState: (s: AppState) => void; onDone: 
       <p id="key-help" className="muted">Create one in Google AI Studio. It's stored encrypted on this Mac.</p>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
-  )
-}
-
-/** Text arrives in uneven bursts, so whole words are let out at a steady pace and each one fades in. */
-function Reply({ chat, onShown }: { chat: Chat; onShown: () => void }) {
-  const done = chat.status === 'done'
-  const words = chat.text.match(/\s*\S+\s*/g) ?? []
-  const ready = done ? words.length : Math.max(0, words.length - 1) // the last word may still be half there
-  const [shown, setShown] = useState(ready)
-  const waiting = shown < ready
-  const latest = useRef(ready)
-  latest.current = ready
-
-  useEffect(() => {
-    if (!waiting) {
-      if (done) onShown()
-      return
-    }
-    const timer = setInterval(() => setShown((n) => Math.min(latest.current, n + Math.ceil((latest.current - n) / 20))), 45)
-    return () => clearInterval(timer)
-  }, [waiting, done])
-
-  if (chat.status === 'error') return <p role="alert">{chat.text}</p>
-  return (
-    <>
-      <p className="sr" role="status">{done ? chat.text : 'Thinking'}</p>
-      {shown === 0
-        ? <div className="dots" data-testid="helper-dots" aria-hidden><i /><i /><i /></div>
-        : <p className="reply" data-testid="helper-reply" aria-hidden>{words.slice(0, shown).map((w, i) => <span key={i}>{w}</span>)}</p>}
-    </>
   )
 }
