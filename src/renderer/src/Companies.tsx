@@ -41,7 +41,7 @@ function CompanyDetails({ company: c, shared, today }: { company: Company; share
   const next = rows.find((r) => r.start && r.start >= today)
 
   return (
-    <details className="company" data-testid={`company-${c.name}`} open={c.tier === 'main'}>
+    <details className="card company" data-testid={`company-${c.name}`} open={c.tier === 'main'}>
       <summary><h3>{c.name}</h3><span>{c.role}</span></summary>
       <div className="company-body">
         <dl>

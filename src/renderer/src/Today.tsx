@@ -58,7 +58,7 @@ export function Today({ state, now, today, onState }: ScreenProps) {
 
   return (
     <>
-      <section className="now" aria-label="Now">
+      <section className="card now" aria-label="Now">
         {view.kind === 'finished' && <h1 data-testid="now-title">The plan is finished</h1>}
 
         {view.kind !== 'finished' && isToday && (
@@ -132,33 +132,33 @@ export function Today({ state, now, today, onState }: ScreenProps) {
       </section>
 
       {(isAnswered(todayRecord) || open.length > 0) && (
-        <ul className="quiet-lines" aria-label="Recent blocks">
+        <ul className="card quiet-lines" aria-label="Recent blocks">
           {todayRecord && isAnswered(todayRecord) && (
             <li>
               <span>Today: {answerText(todayRecord)}</span>
               <button className="quiet" disabled={busy} onClick={() => set(today, 'planned')}>Change</button>
             </li>
           )}
-          {open.length > 0 && <li>How did these go?</li>}
+          {open.length > 0 && <li><h2>How did these go?</h2></li>}
           {open.map(({ date, block }) => (
             <OpenBlock key={date} date={date} block={block} busy={busy} set={set} />
           ))}
         </ul>
       )}
 
-      <dl className="lines">
-        <div>
+      <dl className="stats">
+        <div className="card">
           <dt>Core hours this week</dt>
-          <dd>{week.planned ? `${fmtHours(week.done)} of ${fmtHours(week.planned)}` : today < plan.start ? `Plan starts ${fmtDay(plan.start)}` : 'None planned'}</dd>
+          <dd><b>{fmtHours(week.done)}</b> {week.planned ? `of ${fmtHours(week.planned)}` : today < plan.start ? `starts ${fmtDay(plan.start)}` : 'none planned'}</dd>
         </div>
-        <div>
+        <div className="card">
           <dt>LeetCode problems</dt>
-          <dd>{target ? `${total} of ${target.total} by ${fmtShort(target.date)}` : total}</dd>
+          <dd><b>{total}</b> {target && `of ${target.total} by ${fmtShort(target.date)}`}</dd>
         </div>
         {checkpoint && (
-          <div>
+          <div className="card">
             <dt>Next checkpoint</dt>
-            <dd>{fmtShort(checkpoint.date)}, {checkpoint.daysLeft === 0 ? 'today' : `${checkpoint.daysLeft} ${checkpoint.daysLeft === 1 ? 'day' : 'days'} left`}</dd>
+            <dd><b>{fmtShort(checkpoint.date)}</b> {checkpoint.daysLeft === 0 ? 'today' : `${checkpoint.daysLeft} ${checkpoint.daysLeft === 1 ? 'day' : 'days'} left`}</dd>
           </div>
         )}
       </dl>
