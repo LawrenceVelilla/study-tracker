@@ -25,6 +25,20 @@ Edit it and reopen the app. If there's a mistake in the file, the app names it a
 Stored only on this Mac: `~/Library/Application Support/Study Tracker/study-tracker.db`.
 To back up, quit the app and copy that folder.
 
+## The helper
+
+The face on Today answers questions about the plan, using Claude. Everything else works without it. To connect it:
+
+1. Install Anthropic's command line tool: `curl -fsSL https://platform.claude.com/install/ant.sh | sh`
+2. Run `ant auth login` and approve in the browser. This needs a Claude Console account, which is separate from claude.ai and bills for each question.
+
+Setting `ANTHROPIC_API_KEY` before `npm start` works too.
+
+- Each question sends Claude the plan, block statuses, recent problems and checkpoint ticks. Reasons for days off and calendar IDs are never sent. Claude Opus 5.6 needs 30-day data retention at Anthropic.
+- The conversation is forgotten when the app closes.
+- It only reads. It can't see Google Calendar yet, only the study blocks in the plan.
+- An ElevenLabs voice would go in `src/renderer/src/voice.ts`.
+
 ## Check it
 
 ```

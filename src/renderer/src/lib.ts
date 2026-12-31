@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { AppState, ISODate, TrackerApi } from '../../shared/types'
+import type { HelperStore } from './Helper'
 
 declare global {
   interface Window {
@@ -11,6 +12,7 @@ export interface ScreenProps {
   state: AppState
   now: Date
   today: ISODate
+  helper: HelperStore
   onState: (s: AppState) => void
 }
 

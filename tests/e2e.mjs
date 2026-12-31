@@ -1,6 +1,7 @@
 // Run after `npm run build`: node tests/e2e.mjs
 import assert from 'node:assert/strict'
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -34,8 +35,34 @@ async function until(read, want, what) {
   assert.equal(got, want, what)
 }
 
-async function withApp(label, data, now, fn) {
-  const env = { ...process.env, STUDY_TRACKER_DATA: data, STUDY_TRACKER_NOW: now }
+/** Stands in for Claude: records each request, waits, then streams the reply in uneven pieces. */
+const REPLY = 'Sliding window first. Then log two problems before 9:30.'
+async function fakeClaude() {
+  const requests = []
+  const server = createServer(async (req, res) => {
+    let body = ''
+    for await (const chunk of req) body += chunk
+    requests.push(JSON.parse(body))
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    const send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`)
+    await wait(700)
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    send('message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-6', content: [],
+      stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } })
+    send('content_block_start', { index: 0, content_block: { type: 'text', text: '' } })
+    for (const text of REPLY.match(/.{1,9}/g)) { send('content_block_delta', { index: 0, delta: { type: 'text_delta', text } }); await wait(60) }
+    send('content_block_stop', { index: 0 })
+    send('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 20 } })
+    send('message_stop', {})
+    res.end()
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const env = { ANTHROPIC_BASE_URL: `http://127.0.0.1:${server.address().port}`, ANTHROPIC_API_KEY: 'test' }
+  return { requests, env, close: () => server.close() }
+}
+
+async function withApp(label, data, now, fn, extraEnv = {}) {
+  const env = { ...process.env, STUDY_TRACKER_DATA: data, STUDY_TRACKER_NOW: now, ...extraEnv }
   delete env.ELECTRON_RUN_AS_NODE
   let app
   const errors = []
@@ -76,7 +103,7 @@ try {
       assert.equal(await page.evaluate(() => typeof window.require), 'undefined')
       assert.equal(await page.evaluate(() => typeof window.process), 'undefined')
       assert.deepEqual(await page.evaluate(() => Object.keys(window.tracker).sort()),
-        ['addProblem', 'deleteProblem', 'getState', 'setBlock', 'setTick'])
+        ['addProblem', 'ask', 'deleteProblem', 'getState', 'setBlock', 'setTick'])
     })
     await check('shows the current block and its topics', async () => {
       await id('now-title').waitFor()
@@ -215,6 +242,51 @@ try {
       assert.match(await id('now-title').innerText(), /\bfree\b/i)
     })
   })
+
+  const claude = await fakeClaude()
+  try {
+    await withApp('helper', tempDir(), MID_BLOCK, async ({ page, id, status }) => {
+      const ask = async (question) => { await id('helper-input').fill(question); await page.keyboard.press('Enter') }
+      await check('the helper thinks, then writes its answer word by word', async () => {
+        await page.evaluate((d) => window.tracker.setBlock(d, 'off', { reason: 'private reason' }), '2027-01-19')
+        await ask('What should I focus on today?')
+        await id('helper-dots').waitFor()
+        await id('helper-reply').waitFor()
+        assert.ok((await id('helper-reply').innerText()).length < REPLY.length, 'the whole answer appeared at once')
+        await until(() => id('helper-reply').innerText(), REPLY)
+      })
+      await check('Claude gets the plan and today, but no calendar IDs or day-off reasons', async () => {
+        const sent = JSON.stringify(claude.requests[0])
+        assert.match(sent, /2027-01-20 Wed \(today\)/)
+        assert.ok(!sent.includes(plan.schedule[0].seriesId) && !sent.includes('private reason'))
+      })
+      await check('an answer survives switching screens, and a follow-up has the conversation', async () => {
+        await id('nav-progress').click()
+        await id('nav-today').click()
+        assert.equal(await id('helper-reply').innerText(), REPLY)
+        await ask('And after that?')
+        await until(async () => claude.requests.length, 2)
+        assert.deepEqual(claude.requests[1].messages.map((m) => m.content), ['What should I focus on today?', REPLY, 'And after that?'])
+      })
+      await check('Back to today returns to the block, and Start works while an answer shows', async () => {
+        await id('helper-back').waitFor()
+        await id('btn-start').click()
+        await until(() => status(WED), 'started')
+        await id('helper-back').click()
+        assert.match(await id('now-title').innerText(), /LeetCode/i)
+      })
+    }, claude.env)
+  } finally { claude.close() }
+
+  // A home folder with no sign-in, so this never finds a real one.
+  await withApp('helper, not connected', tempDir(), MID_BLOCK, async ({ page, id }) => {
+    await check('the helper says how to connect it', async () => {
+      await id('helper-input').fill('Hello')
+      await page.keyboard.press('Enter')
+      await page.getByRole('alert').waitFor()
+      assert.match(await id('bubble').innerText(), /not connected to Claude/)
+    })
+  }, { HOME: tempDir(), ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_PROFILE: '' })
 } finally {
   for (const d of temps) rmSync(d, { recursive: true, force: true, maxRetries: 3 })
 }

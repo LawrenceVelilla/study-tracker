@@ -4,6 +4,7 @@ import {
   weekCore, zonedToUtc
 } from '../../shared/schedule'
 import type { BlockRecord, BlockStatus, ISODate, ScheduleBlock } from '../../shared/types'
+import { Helper } from './Helper'
 import { fmtClock, fmtDay, fmtHours, fmtMinutes, fmtShort, isShortcut, minutesBetween, useAct, type ScreenProps } from './lib'
 import { PlanTree } from './PlanTree'
 
@@ -15,7 +16,7 @@ function answerText(r: BlockRecord): string {
   return r.status === 'done' ? 'done' : 'missed'
 }
 
-export function Today({ state, now, today, onState }: ScreenProps) {
+export function Today({ state, now, today, helper, onState }: ScreenProps) {
   const { plan, blocks, problems } = state
   const { act, error, busy } = useAct(onState)
   const [form, setForm] = useState<'' | 'partly' | 'off'>('')
@@ -59,21 +60,40 @@ export function Today({ state, now, today, onState }: ScreenProps) {
   return (
     <>
       <section className="card now" aria-label="Now">
-        {view.kind === 'finished' && <h1 data-testid="now-title">The plan is finished</h1>}
+        <Helper helper={helper}>
+          {view.kind === 'finished' && <h1 data-testid="now-title">The plan is finished</h1>}
+
+          {view.kind !== 'finished' && isToday && (
+            <>
+              <p className="muted">
+                {fmtDay(view.date)}, {fmtClock(view.block.coreStart)} – {fmtClock(view.block.coreEnd)}
+                {view.block.breakMinutes > 0 && `, with a ${view.block.breakMinutes} min break`}
+              </p>
+              <h1 data-testid="now-title">{view.block.title}</h1>
+              <p className="time">
+                {view.kind === 'current'
+                  ? `${fmtMinutes(minutesBetween(now, view.endsAt))} left`
+                  : `Starts in ${fmtMinutes(minutesBetween(now, view.startsAt))}`}
+              </p>
+              <BlockDetails state={state} date={view.date} />
+            </>
+          )}
+
+          {view.kind === 'next' && !isToday && (
+            <>
+              <h1 data-testid="now-title">You're free</h1>
+              <p className="time">
+                Next: {fmtDay(view.date)} at {fmtClock(view.block.coreStart)}
+              </p>
+              <p>{view.block.title}</p>
+              <BlockDetails state={state} date={view.date} />
+            </>
+          )}
+        </Helper>
 
         {view.kind !== 'finished' && isToday && (
           <>
-            <p className="muted">
-              {fmtDay(view.date)}, {fmtClock(view.block.coreStart)} – {fmtClock(view.block.coreEnd)}
-              {view.block.breakMinutes > 0 && `, with a ${view.block.breakMinutes} min break`}
-            </p>
-            <h1 data-testid="now-title">{view.block.title}</h1>
-            <p className="time">
-              {view.kind === 'current'
-                ? `${fmtMinutes(minutesBetween(now, view.endsAt))} left`
-                : `Starts in ${fmtMinutes(minutesBetween(now, view.startsAt))}`}
-            </p>
-            <BlockDetails state={state} date={view.date} />
+            {helper.chat && <p className="muted now-line">{current ? 'Now' : 'Next'}: {view.block.title}</p>}
             <div className="actions">
               {current && !started && (
                 <button ref={startRef} className="primary" data-testid="btn-start" aria-keyshortcuts="s" disabled={busy}
@@ -114,17 +134,6 @@ export function Today({ state, now, today, onState }: ScreenProps) {
                 <button type="button" className="quiet" onClick={() => setForm('')}>Cancel</button>
               </form>
             )}
-          </>
-        )}
-
-        {view.kind === 'next' && !isToday && (
-          <>
-            <h1 data-testid="now-title">You're free</h1>
-            <p className="time">
-              Next: {fmtDay(view.date)} at {fmtClock(view.block.coreStart)}
-            </p>
-            <p>{view.block.title}</p>
-            <BlockDetails state={state} date={view.date} />
           </>
         )}
 

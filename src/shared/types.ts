@@ -78,4 +78,6 @@ export interface TrackerApi {
   addProblem(p: { name: string; topic: string; result: ProblemResult }): Promise<AppState>
   deleteProblem(id: number): Promise<AppState>
   setTick(id: string, done: boolean): Promise<AppState>
+  /** Asks the helper. onText gets each piece of the answer as it arrives; resolves when the answer is complete. */
+  ask(question: string, onText: (text: string) => void): Promise<void>
 }

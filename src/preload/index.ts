@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AppState, TrackerApi } from '../shared/types'
 
-async function call(name: keyof TrackerApi, ...args: unknown[]): Promise<AppState> {
+async function call<T = AppState>(name: keyof TrackerApi, ...args: unknown[]): Promise<T> {
   try {
     return await ipcRenderer.invoke(`tracker:${name}`, ...args)
   } catch (error) {
@@ -16,6 +16,15 @@ const tracker: TrackerApi = {
   addProblem: (p) => call('addProblem', p),
   deleteProblem: (id) => call('deleteProblem', id),
   setTick: (id, done) => call('setTick', id, done),
+  ask: async (question, onText) => {
+    const listener = (_event: unknown, text: string) => onText(text)
+    ipcRenderer.on('tracker:ask-text', listener)
+    try {
+      await call<void>('ask', question)
+    } finally {
+      ipcRenderer.off('tracker:ask-text', listener)
+    }
+  },
 }
 
 contextBridge.exposeInMainWorld('tracker', tracker)
